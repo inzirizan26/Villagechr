@@ -3,273 +3,336 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>bee26 Auto Compositor (Local AI)</title>
-    <script src="https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.4.3/dist/imgly-background-removal.browser.min.js"></script>
+    <title>AutoFox Clone - Dealership Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
     <style>
-        :root {
-            --google-grey: #f8f9fa;
-            --google-blue: #1a73e8;
-            --apple-glass: rgba(255, 255, 255, 0.7);
+        .hidden-screen { display: none !important; }
+        
+        /* Camera Overlay Styling (Mimicking Autofox wireframe) */
+        #camera-container { position: relative; width: 100%; max-width: 500px; margin: 0 auto; background: #000; border-radius: 0.5rem; overflow: hidden; aspect-ratio: 4/3; }
+        #video-feed { width: 100%; height: 100%; object-fit: cover; }
+        
+        /* The Green Guideline Box */
+        .guide-overlay {
+            position: absolute;
+            top: 20%; left: 10%; right: 10%; bottom: 20%;
+            border: 2px solid rgba(74, 222, 128, 0.8);
+            background: rgba(74, 222, 128, 0.1);
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
         }
         
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--google-grey);
-            color: #202124;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 20px;
-        }
-
-        .container {
-            background: var(--apple-glass);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border-radius: 24px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.6);
-            padding: 40px;
-            width: 100%;
-            max-width: 500px;
-        }
-
-        h1 {
-            font-size: 24px;
-            font-weight: 600;
-            margin-bottom: 30px;
-            text-align: center;
-            color: #202124;
-        }
-
-        .input-group {
-            margin-bottom: 24px;
-            display: flex;
-            flex-direction: column;
-        }
-
-        label {
-            font-size: 14px;
-            font-weight: 500;
-            margin-bottom: 8px;
-            color: #5f6368;
-        }
-
-        input[type="file"] {
-            padding: 12px 16px;
-            border: 1px solid #dadce0;
-            border-radius: 12px;
-            background: white;
-            font-size: 14px;
-            transition: border-color 0.3s, box-shadow 0.3s;
-        }
-
-        input[type="file"]:focus {
-            outline: none;
-            border-color: var(--google-blue);
-            box-shadow: 0 0 0 2px rgba(26, 115, 232, 0.2);
-        }
-
-        button {
-            background-color: var(--google-blue);
-            color: white;
-            border: none;
-            padding: 16px;
-            border-radius: 12px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            width: 100%;
-            position: relative;
-            overflow: hidden;
-            transition: transform 0.1s, background-color 0.3s;
-            margin-top: 10px;
-        }
-
-        button:hover:not(:disabled) {
-            background-color: #1765cc;
-        }
-
-        button:active:not(:disabled) {
-            transform: scale(0.98);
-        }
-
-        button:disabled {
-            background-color: #a8c7fa;
-            cursor: not-allowed;
-        }
-
-        button::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 5px;
-            height: 5px;
-            background: rgba(255, 255, 255, 0.6);
-            opacity: 0;
-            border-radius: 100%;
-            transform: scale(1, 1) translate(-50%);
-            transform-origin: 50% 50%;
-            pointer-events: none;
-        }
-
-        @keyframes ripple {
-            0% { transform: scale(0, 0); opacity: 1; }
-            20% { transform: scale(25, 25); opacity: 1; }
-            100% { opacity: 0; transform: scale(60, 60); }
-        }
-
-        button.clicked::after {
-            animation: ripple 0.6s ease-out;
-        }
-
-        .result-container {
-            margin-top: 30px;
-            text-align: center;
-        }
-
-        canvas {
-            max-width: 100%;
-            border-radius: 16px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
-            display: none;
-        }
-
-        .loader {
-            display: none;
-            border: 3px solid rgba(26, 115, 232, 0.2);
-            border-top: 3px solid var(--google-blue);
-            border-radius: 50%;
-            width: 28px;
-            height: 28px;
-            animation: spin 1s linear infinite;
-            margin: 20px auto;
-        }
-
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        .status-text {
-            font-size: 13px;
-            color: #5f6368;
-            margin-top: 10px;
-            display: none;
-            text-align: center;
-        }
+        /* Corner markers for the guide */
+        .guide-corner { position: absolute; width: 20px; height: 20px; border-color: #fff; border-style: solid; }
+        .top-left { top: -2px; left: -2px; border-width: 3px 0 0 3px; }
+        .top-right { top: -2px; right: -2px; border-width: 3px 3px 0 0; }
+        .bottom-left { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; }
+        .bottom-right { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; }
     </style>
 </head>
-<body>
+<body class="bg-slate-900 text-white font-sans min-h-screen flex flex-col items-center">
 
-<div class="container">
-    <h1>bee26 Auto Compositor</h1>
-    
-    <div class="input-group">
-        <label for="carImage">Foreground (The Car)</label>
-        <input type="file" id="carImage" accept="image/png, image/jpeg, image/webp">
-    </div>
+    <header class="w-full bg-slate-800 p-4 shadow-md flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold text-pink-500">AutoFox <span class="text-white">Clone</span></h1>
+            <p class="text-[10px] text-slate-400 uppercase tracking-widest">AI Studio</p>
+        </div>
+        <div class="text-xs bg-slate-700 px-3 py-1 rounded-full border border-slate-600">
+            <span id="header-car-count">🚗 Cars: 1</span>
+        </div>
+    </header>
 
-    <div class="input-group">
-        <label for="bgImage">Background (The Dealership)</label>
-        <input type="file" id="bgImage" accept="image/png, image/jpeg, image/webp">
-    </div>
+    <main class="flex-1 w-full max-w-md p-6 flex flex-col">
 
-    <button id="generateBtn">Composite Locally</button>
-    <div class="loader" id="loader"></div>
-    <div class="status-text" id="statusText">Downloading local AI model... (This takes a moment on the first run)</div>
+        <div id="screen-home" class="flex flex-col items-center justify-center flex-1 w-full">
+            <div class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 w-full text-center">
+                <h2 class="text-xl font-semibold mb-4">Start New Vehicle</h2>
+                
+                <button onclick="showScreen('screen-scan'); startScanner();" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-4 rounded-lg transition-colors border border-slate-500 mb-6 flex items-center justify-center gap-2">
+                    <span>📷</span> Scan VIN Barcode
+                </button>
 
-    <div class="result-container">
-        <canvas id="resultCanvas"></canvas>
-    </div>
-</div>
+                <div class="space-y-3 text-left">
+                    <label class="text-xs text-slate-400 ml-1 uppercase tracking-wider">Or Enter Stock No.</label>
+                    <input type="text" id="input-stock-no" placeholder="e.g. STK-9921" class="w-full bg-slate-900 border border-slate-600 rounded-lg py-3 px-4 text-white focus:outline-none focus:border-pink-500 uppercase">
+                    <button onclick="processStockNumber()" class="w-full bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 px-4 rounded-lg shadow transition-colors">
+                        Continue
+                    </button>
+                </div>
+            </div>
+        </div>
 
-<script>
-    const btn = document.getElementById('generateBtn');
-    const loader = document.getElementById('loader');
-    const statusText = document.getElementById('statusText');
-    const canvas = document.getElementById('resultCanvas');
-    const ctx = canvas.getContext('2d');
+        <div id="screen-scan" class="hidden-screen flex-col items-center justify-center flex-1 w-full">
+            <h2 class="text-lg font-bold mb-4">Align Barcode in Frame</h2>
+            <div id="reader" style="width:100%; border-radius:8px; overflow:hidden;"></div>
+            <p id="scan-status" class="text-sm text-yellow-400 text-center animate-pulse mt-4">Initializing scanner...</p>
+            <button onclick="stopScanner(); showScreen('screen-home');" class="mt-8 text-slate-400 hover:text-white underline">Cancel</button>
+        </div>
 
-    btn.addEventListener('mousedown', function(e) {
-        if(this.disabled) return;
-        this.classList.remove('clicked');
-        void this.offsetWidth; 
-        this.classList.add('clicked');
-    });
+        <div id="screen-details" class="hidden-screen flex-col flex-1 w-full">
+            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-1 mb-6 text-sm">
+                <div class="flex justify-between"><span class="text-slate-400">Identifier:</span> <span id="val-id" class="font-bold text-pink-400 uppercase"></span></div>
+                <div class="flex justify-between"><span class="text-slate-400">Vehicle:</span> <span id="val-vehicle" class="font-bold"></span></div>
+            </div>
+            
+            <div class="flex justify-between items-end mb-4 border-b border-slate-700 pb-2">
+                <h3 class="font-semibold text-lg">Angles Captured</h3>
+                <span id="capture-count" class="text-xs bg-pink-600 px-2 py-1 rounded">0 / 3</span>
+            </div>
 
-    // Helper to load an image from a file
-    const loadImage = (file) => {
-        return new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = () => resolve(img);
-            img.onerror = reject;
-            img.src = URL.createObjectURL(file);
-        });
-    };
+            <div id="gallery-grid" class="grid grid-cols-2 gap-3 mb-6">
+                </div>
 
-    btn.addEventListener('click', async () => {
-        const carFile = document.getElementById('carImage').files[0];
-        const bgFile = document.getElementById('bgImage').files[0];
+            <button id="btn-start-shoot" onclick="startPhotoShoot()" class="w-full bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-colors mb-4">
+                Open Smart Camera
+            </button>
 
-        if (!carFile || !bgFile) {
-            alert("Please select both the car and the dealership images.");
-            return;
+            <button id="btn-process-ai" onclick="processAllWithAI()" class="hidden w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-colors mb-4">
+                ✨ Generate AI Showroom ✨
+            </button>
+            
+            <button onclick="resetApp();" class="text-slate-400 hover:text-white text-center w-full text-sm mt-4">Close Vehicle</button>
+        </div>
+
+        <div id="screen-camera" class="hidden-screen flex-col flex-1 w-full items-center justify-center">
+            <div class="w-full flex justify-between items-center mb-4">
+                <button onclick="stopCamera(); showScreen('screen-details');" class="text-slate-400">Cancel</button>
+                <h2 id="camera-instruction" class="text-lg font-bold text-pink-400">Capture: Front Left</h2>
+                <div class="w-8"></div> </div>
+
+            <div id="camera-container" class="shadow-2xl shadow-pink-900/20">
+                <video id="video-feed" autoplay playsinline></video>
+                <div class="guide-overlay">
+                    <div class="guide-corner top-left"></div>
+                    <div class="guide-corner top-right"></div>
+                    <div class="guide-corner bottom-left"></div>
+                    <div class="guide-corner bottom-right"></div>
+                    <p class="text-white/50 text-xs font-bold uppercase tracking-widest mt-auto mb-4">Align Car Here</p>
+                </div>
+            </div>
+            
+            <canvas id="photo-canvas" class="hidden"></canvas>
+
+            <div class="mt-8">
+                <button onclick="takePhoto()" class="w-20 h-20 bg-pink-600 rounded-full border-4 border-slate-900 outline outline-4 outline-pink-600 shadow-xl hover:bg-pink-500 transition-colors flex items-center justify-center">
+                </button>
+            </div>
+        </div>
+
+        <div id="screen-result" class="hidden-screen flex-col flex-1 w-full items-center">
+            <h2 id="result-title" class="text-2xl font-bold mb-2 mt-4 text-center">Applying AI Magic...</h2>
+            <p class="text-sm text-slate-400 mb-8 text-center">Transferring vehicle to virtual studio</p>
+            
+            <div id="loading-spinner" class="my-12">
+                <svg class="animate-spin h-12 w-12 text-pink-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
+            </div>
+
+            <div id="final-gallery" class="hidden w-full space-y-4 mb-6">
+                </div>
+
+            <button id="btn-save" class="hidden w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-4 rounded-lg transition-colors mb-4">
+                Save to Dealership Inventory
+            </button>
+            <button id="btn-next-car" class="hidden text-slate-400 hover:text-white" onclick="resetApp();">Process Next Vehicle</button>
+        </div>
+
+    </main>
+
+    <script>
+        // --- State Management ---
+        let vehicleState = { id: '', details: '' };
+        const requiredAngles = ['Front Left 45°', 'Side Profile', 'Rear Right 45°'];
+        let capturedImages = [];
+        let currentAngleIndex = 0;
+        let videoStream = null;
+        let html5QrcodeScanner;
+
+        // --- Navigation ---
+        function showScreen(screenId) {
+            const screens = ['screen-home', 'screen-scan', 'screen-details', 'screen-camera', 'screen-result'];
+            screens.forEach(id => document.getElementById(id).classList.add('hidden-screen'));
+            document.getElementById(screenId).classList.remove('hidden-screen');
+            document.getElementById(screenId).style.display = 'flex';
         }
 
-        btn.disabled = true;
-        btn.innerText = "Processing...";
-        loader.style.display = "block";
-        statusText.style.display = "block";
-        canvas.style.display = "none";
-
-        try {
-            // 1. Remove background from the car using local AI
-            statusText.innerText = "Extracting car from background...";
-            const imageBlob = await imglyRemoveBackground(carFile);
-            
-            // 2. Load both the raw background and the new cutout car
-            statusText.innerText = "Compositing images...";
-            const bgImg = await loadImage(bgFile);
-            const carImg = new Image();
-            carImg.src = URL.createObjectURL(imageBlob);
-            await new Promise(r => carImg.onload = r);
-
-            // 3. Set up the canvas to match the dealership photo dimensions
-            canvas.width = bgImg.width;
-            canvas.height = bgImg.height;
-
-            // 4. Draw the dealership background
-            ctx.drawImage(bgImg, 0, 0, canvas.width, canvas.height);
-
-            // 5. Calculate positioning to put the car nicely in the center/bottom
-            // We scale the car so it takes up about 80% of the canvas width
-            const scaleFactor = (canvas.width * 0.8) / carImg.width;
-            const newCarWidth = carImg.width * scaleFactor;
-            const newCarHeight = carImg.height * scaleFactor;
-            
-            const xOffset = (canvas.width - newCarWidth) / 2; // Center horizontally
-            const yOffset = canvas.height - newCarHeight - (canvas.height * 0.1); // 10% padding from the bottom
-
-            // 6. Draw the transparent car onto the background
-            ctx.drawImage(carImg, xOffset, yOffset, newCarWidth, newCarHeight);
-
-            // Show final result
-            canvas.style.display = "block";
-            statusText.innerText = "Done!";
-
-        } catch (error) {
-            console.error(error);
-            alert("An error occurred during local processing. Make sure you are running this via a local server to avoid CORS restrictions.");
-        } finally {
-            btn.disabled = false;
-            btn.innerText = "Composite Locally";
-            loader.style.display = "none";
-            setTimeout(() => statusText.style.display = "none", 3000);
+        function resetApp() {
+            document.getElementById('input-stock-no').value = '';
+            capturedImages = [];
+            currentAngleIndex = 0;
+            renderGallery();
+            showScreen('screen-home');
+            document.getElementById('final-gallery').innerHTML = '';
+            document.getElementById('final-gallery').classList.add('hidden');
+            document.getElementById('loading-spinner').classList.remove('hidden');
+            document.getElementById('btn-save').classList.add('hidden');
+            document.getElementById('btn-next-car').classList.add('hidden');
         }
-    });
-</script>
+
+        // --- Entry Logic (Manual & Scan) ---
+        function processStockNumber() {
+            const stock = document.getElementById('input-stock-no').value.trim();
+            if(!stock) return alert("Enter a Stock Number");
+            setupVehicle(stock, "Manual Entry (Unknown Make/Model)");
+        }
+
+        function startScanner() {
+            document.getElementById('scan-status').innerText = "Looking for VIN barcode...";
+            const config = { fps: 10, qrbox: { width: 250, height: 100 }, formatsToSupport: [ Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.CODE_128 ] };
+            html5QrcodeScanner = new Html5QrcodeScanner("reader", config, false);
+            html5QrcodeScanner.render(
+                async (decodedText) => {
+                    stopScanner();
+                    document.getElementById('scan-status').innerText = "VIN Found! Decoding...";
+                    // Simulate NHTSA API Decode for speed in demo
+                    setupVehicle(decodedText, "2023 Mercedes-Benz GLE"); 
+                }, 
+                () => {}
+            );
+        }
+
+        function stopScanner() {
+            if(html5QrcodeScanner) html5QrcodeScanner.clear().catch(e => console.log(e));
+        }
+
+        function setupVehicle(id, details) {
+            vehicleState.id = id;
+            vehicleState.details = details;
+            document.getElementById('val-id').innerText = id;
+            document.getElementById('val-vehicle').innerText = details;
+            
+            capturedImages = []; // reset images for new car
+            currentAngleIndex = 0;
+            renderGallery();
+            showScreen('screen-details');
+        }
+
+        // --- Custom Guided Camera Logic ---
+        async function startPhotoShoot() {
+            if (currentAngleIndex >= requiredAngles.length) {
+                alert("All required angles captured!");
+                return;
+            }
+            
+            showScreen('screen-camera');
+            document.getElementById('camera-instruction').innerText = `Capture: ${requiredAngles[currentAngleIndex]}`;
+
+            try {
+                // Access the rear camera
+                videoStream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' }, 
+                    audio: false 
+                });
+                const videoElement = document.getElementById('video-feed');
+                videoElement.srcObject = videoStream;
+            } catch (err) {
+                alert("Camera access denied or unavailable. Ensure you are on HTTPS or localhost.");
+                showScreen('screen-details');
+            }
+        }
+
+        function stopCamera() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+        }
+
+        function takePhoto() {
+            const video = document.getElementById('video-feed');
+            const canvas = document.getElementById('photo-canvas');
+            
+            // Set canvas size to match video resolution
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            
+            // Draw video frame to canvas
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            
+            // Extract image data
+            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.8);
+            
+            // Save to state
+            capturedImages.push({
+                angle: requiredAngles[currentAngleIndex],
+                url: imageDataUrl
+            });
+
+            stopCamera();
+            currentAngleIndex++;
+            renderGallery();
+            showScreen('screen-details');
+        }
+
+        // --- Gallery & Processing Logic ---
+        function renderGallery() {
+            const grid = document.getElementById('gallery-grid');
+            grid.innerHTML = '';
+            
+            document.getElementById('capture-count').innerText = `${capturedImages.length} / ${requiredAngles.length}`;
+            
+            // Show captured images
+            capturedImages.forEach(img => {
+                grid.innerHTML += `
+                    <div class="relative bg-slate-700 rounded-lg overflow-hidden aspect-video border border-slate-600">
+                        <img src="${img.url}" class="w-full h-full object-cover opacity-80">
+                        <div class="absolute bottom-0 left-0 right-0 bg-black/60 text-[10px] p-1 text-center font-bold">
+                            ${img.angle}
+                        </div>
+                    </div>`;
+            });
+
+            // Show placeholders for remaining
+            for(let i = capturedImages.length; i < requiredAngles.length; i++) {
+                grid.innerHTML += `
+                    <div class="bg-slate-800 rounded-lg flex items-center justify-center aspect-video border border-dashed border-slate-600 text-slate-500 text-xs">
+                        Pending: ${requiredAngles[i].split(' ')[0]}
+                    </div>`;
+            }
+
+            // Toggle UI buttons based on state
+            if (capturedImages.length >= requiredAngles.length) {
+                document.getElementById('btn-start-shoot').classList.add('hidden');
+                document.getElementById('btn-process-ai').classList.remove('hidden');
+            } else {
+                document.getElementById('btn-start-shoot').classList.remove('hidden');
+                document.getElementById('btn-start-shoot').innerText = `Open Camera (${capturedImages.length}/${requiredAngles.length})`;
+                document.getElementById('btn-process-ai').classList.add('hidden');
+            }
+        }
+
+        async function processAllWithAI() {
+            showScreen('screen-result');
+            document.getElementById('result-title').innerText = "AI Studio Rendering...";
+            
+            // MOCK DELAY: Simulating uploading 3 images to an AI API (like Photoroom)
+            await new Promise(r => setTimeout(r, 3500));
+            
+            document.getElementById('loading-spinner').classList.add('hidden');
+            const finalGallery = document.getElementById('final-gallery');
+            finalGallery.classList.remove('hidden');
+            finalGallery.innerHTML = '';
+
+            document.getElementById('result-title').innerText = "Showroom Ready";
+
+            // Mocking the result: In reality, you'd replace 'img.url' with the API's returned image URL
+            capturedImages.forEach((img, idx) => {
+                finalGallery.innerHTML += `
+                    <div class="bg-slate-800 rounded-lg p-2 border border-slate-700">
+                        <div class="flex justify-between items-center mb-2 px-1">
+                            <span class="text-xs text-slate-400 font-bold">${img.angle}</span>
+                            <span class="text-[10px] text-pink-400">✅ Background Replaced</span>
+                        </div>
+                        <img src="${img.url}" class="w-full rounded object-cover shadow-lg filter contrast-125 saturate-110">
+                    </div>`;
+            });
+
+            document.getElementById('btn-save').classList.remove('hidden');
+            document.getElementById('btn-next-car').classList.remove('hidden');
+        }
+    </script>
 </body>
 </html>
