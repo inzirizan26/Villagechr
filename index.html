@@ -1,338 +1,849 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AutoFox Clone - Dealership Studio</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/html5-qrcode"></script>
-    <style>
-        .hidden-screen { display: none !important; }
-        
-        /* Camera Overlay Styling (Mimicking Autofox wireframe) */
-        #camera-container { position: relative; width: 100%; max-width: 500px; margin: 0 auto; background: #000; border-radius: 0.5rem; overflow: hidden; aspect-ratio: 4/3; }
-        #video-feed { width: 100%; height: 100%; object-fit: cover; }
-        
-        /* The Green Guideline Box */
-        .guide-overlay {
-            position: absolute;
-            top: 20%; left: 10%; right: 10%; bottom: 20%;
-            border: 2px solid rgba(74, 222, 128, 0.8);
-            background: rgba(74, 222, 128, 0.1);
-            pointer-events: none;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        
-        /* Corner markers for the guide */
-        .guide-corner { position: absolute; width: 20px; height: 20px; border-color: #fff; border-style: solid; }
-        .top-left { top: -2px; left: -2px; border-width: 3px 0 0 3px; }
-        .top-right { top: -2px; right: -2px; border-width: 3px 3px 0 0; }
-        .bottom-left { bottom: -2px; left: -2px; border-width: 0 0 3px 3px; }
-        .bottom-right { bottom: -2px; right: -2px; border-width: 0 3px 3px 0; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#E8EAE2">
+<title>Walkaround — Dealership Vehicle Photo Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode"></script>
+<style>
+  :root{
+    --paper:#E8EAE2; --panel:#F6F6F1; --panel-white:#FFFFFF;
+    --ink:#1C1E18; --ink-soft:#565947; --ink-mute:#8D8F7C;
+    --line:#CBCDBC; --line-strong:#A7A992;
+    --accent:#C1441C; --accent-hover:#A83A18; --accent-ink:#FFF6EC;
+    --stamp:#21506A; --guide:#2F8F5B; --danger:#B23B2E;
+    --r-sm:4px; --r-md:7px; --r-lg:10px;
+    --shadow: 0 1px 0 rgba(28,30,24,0.04), 0 8px 20px -12px rgba(28,30,24,0.25);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    min-height:100vh; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+  h1,h2,h3,.display{ font-family:'Big Shoulders Display', sans-serif; font-weight:700; letter-spacing:0.01em; text-transform:uppercase; }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+  button, input, textarea{ font-family:inherit; }
+  ::selection{ background:var(--accent); color:var(--accent-ink); }
+
+  #app{ max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; }
+
+  header.topbar{
+    position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between;
+    padding:14px 18px; background:rgba(232,234,226,0.92); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{ display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .plate{
+    width:32px; height:32px; background:var(--ink); color:var(--accent-ink);
+    display:flex; align-items:center; justify-content:center; border-radius:3px;
+    font-family:'Big Shoulders Display',sans-serif; font-weight:800; font-size:17px;
+    border-bottom:3px solid var(--accent);
+  }
+  .wordmark{ font-size:16px; letter-spacing:0.06em; line-height:1; }
+  .wordmark small{ display:block; font-family:'IBM Plex Mono',monospace; text-transform:none; letter-spacing:0.1em; font-size:9px; color:var(--ink-mute); margin-top:3px; font-weight:500;}
+  .tag{
+    display:flex; align-items:center; gap:7px; font-size:11px; padding:7px 11px;
+    border:1px dashed var(--line-strong); border-radius:20px; color:var(--ink-soft); cursor:pointer;
+    background:var(--panel);
+  }
+  .tag:hover{ border-color:var(--ink-mute); color:var(--ink); }
+  .tag-dot{ width:6px; height:6px; border-radius:50%; background:var(--accent); }
+
+  main{ flex:1; width:100%; padding:22px 18px 48px; display:flex; flex-direction:column; }
+  .screen{ display:none; }
+  .screen.active{ display:flex; flex-direction:column; flex:1; animation:rise .28s ease; }
+  @keyframes rise{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
+
+  .card{ background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); padding:22px; box-shadow:var(--shadow); }
+  .eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:0.16em; text-transform:uppercase; color:var(--ink-mute); margin:0 0 8px; }
+  h2.title{ font-size:22px; margin:0 0 6px; }
+  p.lede{ font-size:13.5px; color:var(--ink-soft); line-height:1.55; margin:0 0 20px; }
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:8px;
+    font-weight:600; font-size:14px; padding:14px 18px; border-radius:var(--r-md);
+    border:1px solid transparent; cursor:pointer; transition:transform .12s ease, background .12s ease, border-color .12s ease;
+    width:100%; letter-spacing:0.01em;
+  }
+  .btn-stamp{ background:var(--accent); color:var(--accent-ink); }
+  .btn-stamp:hover{ background:var(--accent-hover); }
+  .btn-stamp:active{ transform:scale(0.98); }
+  .btn-outline{ background:transparent; color:var(--ink); border-color:var(--line-strong); }
+  .btn-outline:hover{ background:var(--panel-white); border-color:var(--ink-mute); }
+  .btn-quiet{ background:transparent; color:var(--ink-soft); width:auto; padding:8px 4px; text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:3px; }
+  .btn-quiet:hover{ color:var(--ink); }
+  .btn:disabled{ opacity:0.5; cursor:not-allowed; }
+  .btn svg{ width:16px; height:16px; flex:0 0 auto; }
+
+  label.flabel{ font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.12em; color:var(--ink-mute); margin-bottom:6px; display:block; }
+  input[type=text]{
+    width:100%; background:var(--panel-white); border:1px solid var(--line-strong); color:var(--ink);
+    padding:13px 14px; border-radius:var(--r-sm); font-size:15px;
+  }
+  input[type=text].mono-input{ font-family:'IBM Plex Mono',monospace; letter-spacing:0.04em; text-transform:uppercase; }
+  input[type=text]:focus{ outline:none; border-color:var(--stamp); }
+  input[type=text]::placeholder{ color:var(--ink-mute); }
+
+  .rule-divider{ display:flex; align-items:center; gap:12px; color:var(--ink-mute); font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.16em; margin:20px 0; }
+  .rule-divider::before,.rule-divider::after{ content:''; flex:1; height:1px; background:var(--line-strong); }
+
+  .recent-strip{ display:flex; gap:10px; overflow-x:auto; padding:2px 2px 6px; }
+  .recent-item{ flex:0 0 auto; width:76px; cursor:pointer; }
+  .recent-item .frame-thumb{ width:76px; height:57px; }
+  .recent-item span{ display:block; font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--ink-mute); margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  #reader{ border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; width:100%; background:#000; }
+  #reader button{ background:var(--accent); color:var(--accent-ink); border:none; padding:10px 16px; border-radius:6px; font-weight:600; cursor:pointer; margin:10px; }
+  #reader select{ background:var(--panel-white); border:1px solid var(--line-strong); border-radius:6px; padding:7px; margin:0 10px 10px; }
+  #reader__scan_region img{ display:none !important; }
+
+  .id-plate{
+    display:flex; align-items:center; justify-content:space-between; background:var(--ink); color:var(--accent-ink);
+    border-radius:var(--r-md); padding:15px 18px; margin-bottom:18px;
+  }
+  .id-plate .l1{ font-family:'IBM Plex Mono',monospace; font-size:9.5px; letter-spacing:0.16em; text-transform:uppercase; opacity:0.6; }
+  .id-plate .l2{ font-family:'IBM Plex Mono',monospace; font-size:16px; letter-spacing:0.05em; margin-top:2px; }
+
+  .spec-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px; }
+  .spec-grid input{ font-size:13.5px; padding:10px 12px; }
+
+  .section-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px; }
+  .section-head h3{ font-size:16px; margin:0; }
+  .section-head .count{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft); }
+
+  .film-track{ height:5px; background:var(--panel-white); border:1px solid var(--line); border-radius:99px; overflow:hidden; margin-bottom:20px; }
+  .film-fill{ height:100%; background:var(--accent); transition:width .3s ease; }
+
+  .frame-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:22px; }
+  .frame{ position:relative; cursor:pointer; }
+  .frame-thumb{
+    position:relative; aspect-ratio:4/3; border-radius:var(--r-md); overflow:hidden;
+    background:var(--panel-white); border:1px solid var(--line-strong);
+  }
+  .frame-thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .sprocket{ height:9px; background:var(--ink); background-image:radial-gradient(circle at center, var(--paper) 2.6px, transparent 2.8px); background-size:14px 9px; background-repeat:repeat-x; background-position:7px center; }
+  .frame-thumb .sprocket{ position:absolute; left:0; right:0; }
+  .frame-thumb .sprocket.top{ top:0; } .frame-thumb .sprocket.bottom{ bottom:0; }
+  .frame-num{ position:absolute; top:12px; left:6px; font-family:'IBM Plex Mono',monospace; font-size:9px; color:#fff; background:rgba(0,0,0,0.45); padding:1px 5px; border-radius:3px; z-index:2; }
+  .frame-label{ text-align:center; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft); margin-top:7px; letter-spacing:0.02em; }
+  .frame.empty .frame-thumb{ display:flex; align-items:center; justify-content:center; border-style:dashed; }
+  .frame.empty .frame-thumb svg{ width:20px; height:20px; color:var(--ink-mute); }
+  .mark{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:2; }
+  .mark svg{ width:56%; height:56%; color:var(--accent); filter:drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
+  .retake-chip{ position:absolute; bottom:12px; right:6px; font-family:'IBM Plex Mono',monospace; font-size:8.5px; color:#fff; background:rgba(0,0,0,0.5); padding:2px 6px; border-radius:3px; z-index:2; letter-spacing:0.05em; }
+
+  #camera-container{ position:relative; width:100%; border-radius:var(--r-lg); overflow:hidden; background:#0a0a09; aspect-ratio:3/4; }
+  #video-feed{ width:100%; height:100%; object-fit:cover; display:block; }
+  .viewfinder{ position:absolute; top:12%; left:7%; right:7%; bottom:24%; pointer-events:none; }
+  .vf-corner{ position:absolute; width:26px; height:26px; border-color:var(--guide); border-style:solid; }
+  .vf-tl{ top:0; left:0; border-width:3px 0 0 3px; } .vf-tr{ top:0; right:0; border-width:3px 3px 0 0; }
+  .vf-bl{ bottom:0; left:0; border-width:0 0 3px 3px; } .vf-br{ bottom:0; right:0; border-width:0 3px 3px 0; }
+  .vf-caption{ position:absolute; bottom:-28px; left:0; right:0; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-mute); text-transform:uppercase; letter-spacing:0.14em; }
+  .shutter-row{ display:flex; justify-content:center; margin-top:36px; }
+  .shutter{ width:70px; height:70px; border-radius:50%; background:var(--panel-white); border:5px solid var(--ink); box-shadow:0 0 0 3px var(--paper), 0 6px 14px rgba(0,0,0,0.2); cursor:pointer; }
+  .shutter:active{ transform:scale(0.93); }
+  .cam-fallback{ text-align:center; padding:48px 20px; }
+  .cam-fallback svg{ width:34px; height:34px; color:var(--ink-mute); }
+
+  .develop-list{ display:flex; flex-direction:column; gap:11px; margin:20px 0 8px; }
+  .develop-row{ display:flex; align-items:center; gap:12px; font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--ink-mute); }
+  .develop-row.active{ color:var(--ink); }
+  .develop-row.done{ color:var(--ink-soft); }
+  .develop-dot{ width:18px; height:18px; border-radius:50%; border:2px solid var(--line-strong); flex:0 0 auto; }
+  .develop-row.active .develop-dot{ border-color:var(--accent); border-top-color:transparent; animation:spin .7s linear infinite; }
+  .develop-row.done .develop-dot{ border-color:var(--accent); background:var(--accent); position:relative; }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  .result-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px; }
+  .result-card{ border-radius:var(--r-md); overflow:hidden; border:1px solid var(--line-strong); background:var(--panel-white); }
+  .result-card img{ width:100%; aspect-ratio:4/3; object-fit:cover; display:block; cursor:pointer; }
+  .rc-foot{ display:flex; align-items:center; justify-content:space-between; padding:8px 10px; font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--ink-soft); }
+  .rc-toggle{ padding:2px 6px; border-radius:3px; background:var(--panel); border:1px solid var(--line-strong); letter-spacing:0.05em; }
+
+  .note{ font-size:11px; color:var(--ink-mute); line-height:1.5; margin:0 0 18px; padding:10px 12px; background:var(--panel-white); border:1px solid var(--line); border-radius:var(--r-sm); }
+  .note code{ font-family:'IBM Plex Mono',monospace; background:var(--paper); padding:1px 4px; border-radius:3px; }
+
+  textarea.notecard{
+    width:100%; background:var(--panel-white); border:1px solid var(--line-strong); color:var(--ink);
+    padding:12px 14px; border-radius:var(--r-sm); font-size:13.5px; font-family:'IBM Plex Sans',sans-serif;
+    resize:vertical; min-height:140px; line-height:28px;
+    background-image:repeating-linear-gradient(to bottom, transparent 0 27px, var(--line) 27px 28px);
+  }
+  textarea.notecard:focus{ outline:none; border-color:var(--stamp); }
+
+  .gallery-toolbar{ margin-bottom:16px; }
+  .gallery-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .gallery-card{ cursor:pointer; }
+  .gallery-card .frame-thumb{ aspect-ratio:4/3; }
+  .gc-info{ padding:8px 2px 0; }
+  .gc-title{ font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:600; }
+  .gc-sub{ font-size:10.5px; color:var(--ink-mute); margin-top:1px; }
+
+  .empty-state{ text-align:center; padding:64px 20px; color:var(--ink-mute); }
+  .empty-state svg{ width:30px; height:30px; margin-bottom:14px; opacity:0.6; }
+  .empty-state p{ font-size:13.5px; line-height:1.6; max-width:280px; margin:0 auto; }
+
+  .back-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+
+  @media (prefers-reduced-motion: reduce){ *{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; } }
+</style>
 </head>
-<body class="bg-slate-900 text-white font-sans min-h-screen flex flex-col items-center">
+<body>
+<div id="app">
 
-    <header class="w-full bg-slate-800 p-4 shadow-md flex justify-between items-center">
-        <div>
-            <h1 class="text-xl font-bold text-pink-500">AutoFox <span class="text-white">Clone</span></h1>
-            <p class="text-[10px] text-slate-400 uppercase tracking-widest">AI Studio</p>
+  <header class="topbar">
+    <div class="brand" onclick="goHome()">
+      <div class="plate">W</div>
+      <div class="wordmark">WALKAROUND<small>Dealership Photo Sheet</small></div>
+    </div>
+    <div class="tag" onclick="openGallery()">
+      <span class="tag-dot"></span>
+      <span id="inventory-count" class="mono">Inventory</span>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- HOME -->
+    <section id="screen-home" class="screen active">
+      <div class="card">
+        <p class="eyebrow">New Entry</p>
+        <h2 class="title">Start a Walkaround</h2>
+        <p class="lede">Scan the window-sticker barcode, or key in a stock number, to open a fresh proof sheet for this vehicle.</p>
+        <button class="btn btn-outline" onclick="goToScan()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
+          Scan Barcode
+        </button>
+        <div class="rule-divider">or</div>
+        <label class="flabel">Stock Number / VIN</label>
+        <input type="text" id="input-stock-no" class="mono-input" placeholder="e.g. STK-9921" autocomplete="off" style="margin-bottom:14px;" onkeydown="if(event.key==='Enter')processStockNumber()">
+        <button class="btn btn-stamp" onclick="processStockNumber()">
+          Open Sheet
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      </div>
+
+      <div id="recent-wrap" style="margin-top:28px; display:none;">
+        <div class="section-head">
+          <span class="flabel" style="margin:0;">Recent Sheets</span>
+          <span onclick="openGallery()" style="font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--stamp); cursor:pointer;">View all →</span>
         </div>
-        <div class="text-xs bg-slate-700 px-3 py-1 rounded-full border border-slate-600">
-            <span id="header-car-count">🚗 Cars: 1</span>
+        <div class="recent-strip" id="recent-strip"></div>
+      </div>
+    </section>
+
+    <!-- SCAN -->
+    <section id="screen-scan" class="screen">
+      <p class="eyebrow">Barcode Scanner</p>
+      <h2 class="title" style="margin-bottom:14px;">Align Sticker in Frame</h2>
+      <div id="reader"></div>
+      <p id="scan-status" class="mono" style="font-size:12.5px; color:var(--stamp); text-align:center; margin-top:16px;">Initializing scanner…</p>
+      <button class="btn btn-quiet" style="margin:18px auto 0;" onclick="cancelScan(); goHome();">Cancel</button>
+    </section>
+
+    <!-- HUB -->
+    <section id="screen-hub" class="screen">
+      <div class="id-plate">
+        <div><div class="l1">Stock / VIN</div><div class="l2" id="hub-id">—</div></div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="22" height="22" style="opacity:0.55;"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm14 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM3 17V11l2-5h14l2 5v6"/></svg>
+      </div>
+
+      <div class="spec-grid">
+        <div><label class="flabel">Year</label><input type="text" id="f-year"></div>
+        <div><label class="flabel">Make</label><input type="text" id="f-make"></div>
+        <div><label class="flabel">Model</label><input type="text" id="f-model"></div>
+        <div><label class="flabel">Trim</label><input type="text" id="f-trim"></div>
+      </div>
+
+      <div class="section-head">
+        <h3>The Walkaround</h3>
+        <span class="count" id="capture-count">0 / 8 frames</span>
+      </div>
+      <div class="film-track"><div class="film-fill" id="film-fill" style="width:0%;"></div></div>
+
+      <div class="frame-grid" id="frame-grid"></div>
+
+      <button id="btn-start-shoot" class="btn btn-stamp" onclick="handleMainShootButton()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span id="shoot-btn-label">Open Camera</span>
+      </button>
+      <button id="btn-process-ai" class="btn btn-stamp" style="display:none;" onclick="generateShowroom()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>
+        Develop the Sheet
+      </button>
+      <button class="btn btn-quiet" style="margin:16px auto 0;" onclick="closeVehicle()">Close this vehicle</button>
+    </section>
+
+    <!-- CAMERA -->
+    <section id="screen-camera" class="screen">
+      <div class="back-row">
+        <button class="btn btn-quiet" style="margin:0;" onclick="cancelCamera()">Cancel</button>
+        <h2 id="camera-instruction" class="mono" style="font-size:13.5px; margin:0; color:var(--stamp); text-transform:uppercase; letter-spacing:0.08em;">Front</h2>
+        <div style="width:50px;"></div>
+      </div>
+      <div id="camera-live">
+        <div id="camera-container">
+          <video id="video-feed" autoplay playsinline muted></video>
+          <div class="viewfinder">
+            <div class="vf-corner vf-tl"></div><div class="vf-corner vf-tr"></div>
+            <div class="vf-corner vf-bl"></div><div class="vf-corner vf-br"></div>
+            <div class="vf-caption">Fit vehicle in frame</div>
+          </div>
         </div>
-    </header>
+        <div class="shutter-row"><button class="shutter" onclick="takePhoto()" aria-label="Take photo"></button></div>
+      </div>
+      <div id="camera-fallback" class="cam-fallback" style="display:none;">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <p style="font-size:13.5px; color:var(--ink-soft); margin:14px 0 22px;">Live preview isn't available here.<br>Use your phone's camera instead.</p>
+        <label class="btn btn-stamp" style="cursor:pointer; width:auto; padding:14px 24px; display:inline-flex;">
+          Take Photo
+          <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleFileFallback(event)">
+        </label>
+      </div>
+      <canvas id="photo-canvas" style="display:none;"></canvas>
+    </section>
 
-    <main class="flex-1 w-full max-w-md p-6 flex flex-col">
+    <!-- STUDIO / RESULTS -->
+    <section id="screen-studio" class="screen">
+      <p class="eyebrow" id="studio-eyebrow">In the Darkroom</p>
+      <h2 class="title" id="studio-title">Developing the Sheet</h2>
+      <p class="lede" id="studio-sub">Applying studio backgrounds and drafting your listing copy.</p>
 
-        <div id="screen-home" class="flex flex-col items-center justify-center flex-1 w-full">
-            <div class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 w-full text-center">
-                <h2 class="text-xl font-semibold mb-4">Start New Vehicle</h2>
-                
-                <button onclick="showScreen('screen-scan'); startScanner();" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-4 rounded-lg transition-colors border border-slate-500 mb-6 flex items-center justify-center gap-2">
-                    <span>📷</span> Scan VIN Barcode
-                </button>
+      <div class="develop-list" id="develop-list"></div>
 
-                <div class="space-y-3 text-left">
-                    <label class="text-xs text-slate-400 ml-1 uppercase tracking-wider">Or Enter Stock No.</label>
-                    <input type="text" id="input-stock-no" placeholder="e.g. STK-9921" class="w-full bg-slate-900 border border-slate-600 rounded-lg py-3 px-4 text-white focus:outline-none focus:border-pink-500 uppercase">
-                    <button onclick="processStockNumber()" class="w-full bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 px-4 rounded-lg shadow transition-colors">
-                        Continue
-                    </button>
-                </div>
-            </div>
-        </div>
+      <div id="studio-results" style="display:none;">
+        <div class="result-grid" id="result-grid"></div>
+        <p class="note">Backgrounds are enhanced right in your browser — a studio backdrop, reflection, and light correction, no image ever leaves your device for this step. For pixel-perfect background removal, wire a service like Photoroom or remove.bg into <code>applyStudioEffect()</code> — the drop-in spot is commented in the code.</p>
+        <label class="flabel">Listing Description</label>
+        <textarea class="notecard" id="listing-desc" placeholder="Drafting from your photos… feel free to rewrite before saving."></textarea>
+        <div style="height:16px;"></div>
+        <button id="btn-save" class="btn btn-stamp" onclick="saveVehicle()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+          <span id="save-btn-label">Save to Inventory</span>
+        </button>
+        <button class="btn btn-quiet" style="margin:14px auto 0;" onclick="closeVehicle()">Process next vehicle</button>
+      </div>
+    </section>
 
-        <div id="screen-scan" class="hidden-screen flex-col items-center justify-center flex-1 w-full">
-            <h2 class="text-lg font-bold mb-4">Align Barcode in Frame</h2>
-            <div id="reader" style="width:100%; border-radius:8px; overflow:hidden;"></div>
-            <p id="scan-status" class="text-sm text-yellow-400 text-center animate-pulse mt-4">Initializing scanner...</p>
-            <button onclick="stopScanner(); showScreen('screen-home');" class="mt-8 text-slate-400 hover:text-white underline">Cancel</button>
-        </div>
+    <!-- GALLERY -->
+    <section id="screen-gallery" class="screen">
+      <div class="back-row">
+        <h2 class="title" style="margin:0;">Inventory</h2>
+        <button class="btn btn-outline" style="width:auto; padding:9px 14px;" onclick="goHome()">+ New</button>
+      </div>
+      <div class="gallery-toolbar">
+        <input type="text" id="gallery-search" placeholder="Search stock #, make, or model…" oninput="renderGalleryGrid()">
+      </div>
+      <div id="gallery-body"></div>
+    </section>
 
-        <div id="screen-details" class="hidden-screen flex-col flex-1 w-full">
-            <div class="bg-slate-800 p-4 rounded-xl border border-slate-700 space-y-1 mb-6 text-sm">
-                <div class="flex justify-between"><span class="text-slate-400">Identifier:</span> <span id="val-id" class="font-bold text-pink-400 uppercase"></span></div>
-                <div class="flex justify-between"><span class="text-slate-400">Vehicle:</span> <span id="val-vehicle" class="font-bold"></span></div>
-            </div>
-            
-            <div class="flex justify-between items-end mb-4 border-b border-slate-700 pb-2">
-                <h3 class="font-semibold text-lg">Angles Captured</h3>
-                <span id="capture-count" class="text-xs bg-pink-600 px-2 py-1 rounded">0 / 3</span>
-            </div>
+    <!-- VEHICLE DETAIL -->
+    <section id="screen-vehicle-detail" class="screen">
+      <div class="back-row">
+        <button class="btn btn-quiet" style="margin:0;" onclick="openGallery()">← Back</button>
+        <button class="btn btn-quiet" style="margin:0; color:var(--danger); text-decoration-color:var(--danger);" onclick="deleteCurrentVehicle()">Delete</button>
+      </div>
+      <p class="eyebrow" id="vd-eyebrow"></p>
+      <h2 class="title" id="vd-title" style="margin-bottom:4px;"></h2>
+      <p class="lede" id="vd-sub" style="margin-bottom:18px;"></p>
+      <div class="result-grid" id="vd-grid"></div>
+      <label class="flabel">Listing Description</label>
+      <p id="vd-desc" style="font-size:13.5px; line-height:1.65; color:var(--ink-soft); margin-top:6px;"></p>
+    </section>
 
-            <div id="gallery-grid" class="grid grid-cols-2 gap-3 mb-6">
-                </div>
+  </main>
+</div>
 
-            <button id="btn-start-shoot" onclick="startPhotoShoot()" class="w-full bg-pink-600 hover:bg-pink-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-colors mb-4">
-                Open Smart Camera
-            </button>
+<script>
+/* ================= ICONS ================= */
+const ICONS = {
+  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
+  car:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm14 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM3 17V11l2-5h14l2 5v6"/></svg>',
+  mark:'<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><path d="M50 6 C74 4 92 22 94 46 C96 70 80 92 54 94 C28 96 6 80 5 54 C4 30 22 8 50 6 Z"/></svg>'
+};
+function iconHTML(name,size){ return '<span style="display:inline-flex;width:'+(size||16)+'px;height:'+(size||16)+'px;">'+ (ICONS[name]||'') +'</span>'; }
 
-            <button id="btn-process-ai" onclick="processAllWithAI()" class="hidden w-full bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg transition-colors mb-4">
-                ✨ Generate AI Showroom ✨
-            </button>
-            
-            <button onclick="resetApp();" class="text-slate-400 hover:text-white text-center w-full text-sm mt-4">Close Vehicle</button>
-        </div>
+/* ================= CONSTANTS ================= */
+const FRAMES = ['Front','Front-Left 3/4','Driver Side','Rear-Left 3/4','Rear','Rear-Right 3/4','Passenger Side','Front-Right 3/4'];
 
-        <div id="screen-camera" class="hidden-screen flex-col flex-1 w-full items-center justify-center">
-            <div class="w-full flex justify-between items-center mb-4">
-                <button onclick="stopCamera(); showScreen('screen-details');" class="text-slate-400">Cancel</button>
-                <h2 id="camera-instruction" class="text-lg font-bold text-pink-400">Capture: Front Left</h2>
-                <div class="w-8"></div> </div>
+const state = {
+  vehicleId:'',
+  fields:{ year:'', make:'', model:'', trim:'' },
+  captured: new Array(FRAMES.length).fill(null),
+  activeIndex:0,
+  videoStream:null,
+  qrScanner:null,
+  viewingId:null
+};
+let inventoryCache = [];
 
-            <div id="camera-container" class="shadow-2xl shadow-pink-900/20">
-                <video id="video-feed" autoplay playsinline></video>
-                <div class="guide-overlay">
-                    <div class="guide-corner top-left"></div>
-                    <div class="guide-corner top-right"></div>
-                    <div class="guide-corner bottom-left"></div>
-                    <div class="guide-corner bottom-right"></div>
-                    <p class="text-white/50 text-xs font-bold uppercase tracking-widest mt-auto mb-4">Align Car Here</p>
-                </div>
-            </div>
-            
-            <canvas id="photo-canvas" class="hidden"></canvas>
+/* ================= STORAGE HELPERS ================= */
+async function storeGet(key){ try{ const r = await window.storage.get(key,false); return r?r.value:null; }catch(e){ return null; } }
+async function storeSet(key,value){ try{ return await window.storage.set(key,value,false); }catch(e){ console.error('storage set failed',e); return null; } }
+async function storeDelete(key){ try{ return await window.storage.delete(key,false); }catch(e){ return null; } }
 
-            <div class="mt-8">
-                <button onclick="takePhoto()" class="w-20 h-20 bg-pink-600 rounded-full border-4 border-slate-900 outline outline-4 outline-pink-600 shadow-xl hover:bg-pink-500 transition-colors flex items-center justify-center">
-                </button>
-            </div>
-        </div>
+/* ================= NAV ================= */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function goHome(){ stopCameraStream(); cancelScan(); showScreen('screen-home'); loadRecentStrip(); }
+function goToScan(){ showScreen('screen-scan'); startScanner(); }
+function cancelScan(){ if(state.qrScanner){ try{ state.qrScanner.clear().catch(()=>{}); }catch(e){} state.qrScanner=null; } }
 
-        <div id="screen-result" class="hidden-screen flex-col flex-1 w-full items-center">
-            <h2 id="result-title" class="text-2xl font-bold mb-2 mt-4 text-center">Applying AI Magic...</h2>
-            <p class="text-sm text-slate-400 mb-8 text-center">Transferring vehicle to virtual studio</p>
-            
-            <div id="loading-spinner" class="my-12">
-                <svg class="animate-spin h-12 w-12 text-pink-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
-            </div>
+/* ================= UTIL ================= */
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+function titleCase(s){ return (s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); }
+function looksLikeVin(t){ return /^[A-HJ-NPR-Z0-9]{17}$/i.test((t||'').trim()); }
 
-            <div id="final-gallery" class="hidden w-full space-y-4 mb-6">
-                </div>
+function resizeDataUrl(dataUrl, maxDim){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      let w=img.width, h=img.height;
+      if(w>=h && w>maxDim){ h=Math.round(h*maxDim/w); w=maxDim; }
+      else if(h>w && h>maxDim){ w=Math.round(w*maxDim/h); h=maxDim; }
+      const c=document.createElement('canvas'); c.width=w; c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      resolve(c.toDataURL('image/jpeg',0.85));
+    };
+    img.onerror = ()=>resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+function stripDataUrlPrefix(u){ const i=u.indexOf(','); return i>=0?u.slice(i+1):u; }
+function mediaTypeOf(u){ const m=u.match(/^data:(image\/[a-zA-Z]+);base64,/); return m?m[1]:'image/jpeg'; }
 
-            <button id="btn-save" class="hidden w-full bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 px-4 rounded-lg transition-colors mb-4">
-                Save to Dealership Inventory
-            </button>
-            <button id="btn-next-car" class="hidden text-slate-400 hover:text-white" onclick="resetApp();">Process Next Vehicle</button>
-        </div>
+// Ready to use if you wire in a real background-removal API (see applyStudioEffect)
+function dataURLtoFile(dataurl, filename){
+  const arr=dataurl.split(','); const mime=arr[0].match(/:(.*?);/)[1];
+  const bstr=atob(arr[1]); let n=bstr.length; const u8arr=new Uint8Array(n);
+  while(n--){ u8arr[n]=bstr.charCodeAt(n); }
+  return new File([u8arr], filename, {type:mime});
+}
+function blobToDataUrl(blob){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = ()=>resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
 
-    </main>
+/* ================= VIN DECODE (NHTSA vPIC — free, public, no key) ================= */
+async function decodeVin(vin){
+  try{
+    const res = await fetch('https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/'+encodeURIComponent(vin)+'?format=json');
+    if(!res.ok) return null;
+    const data = await res.json();
+    const r = data && data.Results && data.Results[0];
+    if(!r) return null;
+    if(!r.Make && !r.Model) return null;
+    return { year:r.ModelYear||'', make:r.Make?titleCase(r.Make):'', model:r.Model||'', trim:r.Trim||'' };
+  }catch(e){ return null; }
+}
 
-    <script>
-        // --- State Management ---
-        let vehicleState = { id: '', details: '' };
-        const requiredAngles = ['Front Left 45°', 'Side Profile', 'Rear Right 45°'];
-        let capturedImages = [];
-        let currentAngleIndex = 0;
-        let videoStream = null;
-        let html5QrcodeScanner;
+/* ================= HOME / SETUP ================= */
+function processStockNumber(){
+  const val = document.getElementById('input-stock-no').value.trim();
+  if(!val){ document.getElementById('input-stock-no').focus(); return; }
+  setupVehicle(val);
+}
 
-        // --- Navigation ---
-        function showScreen(screenId) {
-            const screens = ['screen-home', 'screen-scan', 'screen-details', 'screen-camera', 'screen-result'];
-            screens.forEach(id => document.getElementById(id).classList.add('hidden-screen'));
-            document.getElementById(screenId).classList.remove('hidden-screen');
-            document.getElementById(screenId).style.display = 'flex';
-        }
+async function setupVehicle(idText){
+  cancelScan();
+  state.vehicleId = idText;
+  state.captured = new Array(FRAMES.length).fill(null);
+  state.fields = { year:'', make:'', model:'', trim:'' };
+  document.getElementById('hub-id').textContent = idText;
+  applyFieldsToInputs();
+  showScreen('screen-hub');
+  renderHub();
 
-        function resetApp() {
-            document.getElementById('input-stock-no').value = '';
-            capturedImages = [];
-            currentAngleIndex = 0;
-            renderGallery();
-            showScreen('screen-home');
-            document.getElementById('final-gallery').innerHTML = '';
-            document.getElementById('final-gallery').classList.add('hidden');
-            document.getElementById('loading-spinner').classList.remove('hidden');
-            document.getElementById('btn-save').classList.add('hidden');
-            document.getElementById('btn-next-car').classList.add('hidden');
-        }
+  if(looksLikeVin(idText)){
+    ['f-year','f-make','f-model','f-trim'].forEach(id=>document.getElementById(id).placeholder='Decoding VIN…');
+    const decoded = await decodeVin(idText);
+    if(decoded && (decoded.make || decoded.model)){ state.fields = decoded; }
+    applyFieldsToInputs();
+  }
+}
+function applyFieldsToInputs(){
+  document.getElementById('f-year').value = state.fields.year||'';
+  document.getElementById('f-make').value = state.fields.make||'';
+  document.getElementById('f-model').value = state.fields.model||'';
+  document.getElementById('f-trim').value = state.fields.trim||'';
+  ['f-year','f-make','f-model','f-trim'].forEach(id=>document.getElementById(id).placeholder='—');
+}
+function syncFieldsFromInputs(){
+  state.fields.year = document.getElementById('f-year').value.trim();
+  state.fields.make = document.getElementById('f-make').value.trim();
+  state.fields.model = document.getElementById('f-model').value.trim();
+  state.fields.trim = document.getElementById('f-trim').value.trim();
+}
 
-        // --- Entry Logic (Manual & Scan) ---
-        function processStockNumber() {
-            const stock = document.getElementById('input-stock-no').value.trim();
-            if(!stock) return alert("Enter a Stock Number");
-            setupVehicle(stock, "Manual Entry (Unknown Make/Model)");
-        }
+/* ================= SCANNER ================= */
+function startScanner(){
+  const statusEl = document.getElementById('scan-status');
+  statusEl.textContent = 'Looking for a barcode…';
+  try{
+    const config = { fps:10, qrbox:{width:260,height:110}, formatsToSupport:[Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.CODE_128] };
+    state.qrScanner = new Html5QrcodeScanner('reader', config, false);
+    state.qrScanner.render((decodedText)=>{
+      cancelScan();
+      statusEl.textContent = 'Found it — decoding…';
+      setupVehicle((decodedText||'').trim());
+    }, ()=>{});
+  }catch(e){
+    statusEl.textContent = 'Scanner unavailable — enter the stock number manually instead.';
+  }
+}
 
-        function startScanner() {
-            document.getElementById('scan-status').innerText = "Looking for VIN barcode...";
-            const config = { fps: 10, qrbox: { width: 250, height: 100 }, formatsToSupport: [ Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.CODE_128 ] };
-            html5QrcodeScanner = new Html5QrcodeScanner("reader", config, false);
-            html5QrcodeScanner.render(
-                async (decodedText) => {
-                    stopScanner();
-                    document.getElementById('scan-status').innerText = "VIN Found! Decoding...";
-                    // Simulate NHTSA API Decode for speed in demo
-                    setupVehicle(decodedText, "2023 Mercedes-Benz GLE"); 
-                }, 
-                () => {}
-            );
-        }
+/* ================= CAMERA ================= */
+function handleMainShootButton(){
+  const idx = state.captured.findIndex(c=>!c);
+  openCameraForFrame(idx===-1?0:idx);
+}
+function openCameraForFrame(idx){
+  state.activeIndex = idx;
+  document.getElementById('camera-instruction').textContent = FRAMES[idx];
+  showScreen('screen-camera');
+  startLiveCamera();
+}
+async function startLiveCamera(){
+  document.getElementById('camera-live').style.display='block';
+  document.getElementById('camera-fallback').style.display='none';
+  try{
+    state.videoStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' }, audio:false });
+    document.getElementById('video-feed').srcObject = state.videoStream;
+  }catch(err){
+    document.getElementById('camera-live').style.display='none';
+    document.getElementById('camera-fallback').style.display='block';
+  }
+}
+function stopCameraStream(){ if(state.videoStream){ state.videoStream.getTracks().forEach(t=>t.stop()); state.videoStream=null; } }
+function cancelCamera(){ stopCameraStream(); showScreen('screen-hub'); }
 
-        function stopScanner() {
-            if(html5QrcodeScanner) html5QrcodeScanner.clear().catch(e => console.log(e));
-        }
+function takePhoto(){
+  const video = document.getElementById('video-feed');
+  const canvas = document.getElementById('photo-canvas');
+  canvas.width = video.videoWidth || 1280; canvas.height = video.videoHeight || 960;
+  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+  const dataUrl = canvas.toDataURL('image/jpeg',0.85);
+  stopCameraStream();
+  commitCapture(dataUrl);
+}
+function handleFileFallback(evt){
+  const file = evt.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>commitCapture(reader.result);
+  reader.readAsDataURL(file);
+}
+async function commitCapture(dataUrl){
+  const resized = await resizeDataUrl(dataUrl, 1280);
+  state.captured[state.activeIndex] = { original: resized, processed: null };
+  showScreen('screen-hub');
+  renderHub();
+}
 
-        function setupVehicle(id, details) {
-            vehicleState.id = id;
-            vehicleState.details = details;
-            document.getElementById('val-id').innerText = id;
-            document.getElementById('val-vehicle').innerText = details;
-            
-            capturedImages = []; // reset images for new car
-            currentAngleIndex = 0;
-            renderGallery();
-            showScreen('screen-details');
-        }
+/* ================= HUB RENDER ================= */
+function renderHub(){
+  const doneCount = state.captured.filter(Boolean).length;
+  document.getElementById('capture-count').textContent = doneCount+' / '+FRAMES.length+' frames';
+  document.getElementById('film-fill').style.width = Math.round(doneCount/FRAMES.length*100)+'%';
 
-        // --- Custom Guided Camera Logic ---
-        async function startPhotoShoot() {
-            if (currentAngleIndex >= requiredAngles.length) {
-                alert("All required angles captured!");
-                return;
-            }
-            
-            showScreen('screen-camera');
-            document.getElementById('camera-instruction').innerText = `Capture: ${requiredAngles[currentAngleIndex]}`;
+  const grid = document.getElementById('frame-grid');
+  grid.innerHTML = FRAMES.map((label,i)=>{
+    const c = state.captured[i];
+    const num = String(i+1).padStart(2,'0');
+    if(c){
+      return '<div class="frame" onclick="openCameraForFrame('+i+')">'+
+        '<div class="frame-thumb">'+
+          '<div class="sprocket top"></div>'+
+          '<img src="'+c.original+'">'+
+          '<div class="mark">'+ICONS.mark+'</div>'+
+          '<div class="frame-num">'+num+'</div>'+
+          '<div class="retake-chip">RETAKE</div>'+
+          '<div class="sprocket bottom"></div>'+
+        '</div>'+
+        '<div class="frame-label">'+label+'</div>'+
+      '</div>';
+    }
+    return '<div class="frame empty" onclick="openCameraForFrame('+i+')">'+
+      '<div class="frame-thumb">'+
+        '<div class="sprocket top"></div>'+
+        iconHTML('camera',20)+
+        '<div class="frame-num">'+num+'</div>'+
+        '<div class="sprocket bottom"></div>'+
+      '</div>'+
+      '<div class="frame-label">'+label+'</div>'+
+    '</div>';
+  }).join('');
 
-            try {
-                // Access the rear camera
-                videoStream = await navigator.mediaDevices.getUserMedia({ 
-                    video: { facingMode: 'environment' }, 
-                    audio: false 
-                });
-                const videoElement = document.getElementById('video-feed');
-                videoElement.srcObject = videoStream;
-            } catch (err) {
-                alert("Camera access denied or unavailable. Ensure you are on HTTPS or localhost.");
-                showScreen('screen-details');
-            }
-        }
+  const allDone = doneCount===FRAMES.length;
+  document.getElementById('btn-start-shoot').style.display = allDone?'none':'flex';
+  document.getElementById('btn-process-ai').style.display = allDone?'flex':'none';
+  document.getElementById('shoot-btn-label').textContent = allDone ? 'Open Camera' : 'Open Camera ('+doneCount+'/'+FRAMES.length+')';
+}
 
-        function stopCamera() {
-            if (videoStream) {
-                videoStream.getTracks().forEach(track => track.stop());
-                videoStream = null;
-            }
-        }
+/* ================= STUDIO PROCESSING ================= */
+async function generateShowroom(){
+  syncFieldsFromInputs();
+  showScreen('screen-studio');
+  document.getElementById('studio-eyebrow').textContent = 'In the Darkroom';
+  document.getElementById('studio-title').textContent = 'Developing the Sheet';
+  document.getElementById('studio-sub').textContent = 'Applying studio backgrounds and drafting your listing copy.';
+  document.getElementById('studio-results').style.display = 'none';
 
-        function takePhoto() {
-            const video = document.getElementById('video-feed');
-            const canvas = document.getElementById('photo-canvas');
-            
-            // Set canvas size to match video resolution
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            
-            // Draw video frame to canvas
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            
-            // Extract image data
-            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.8);
-            
-            // Save to state
-            capturedImages.push({
-                angle: requiredAngles[currentAngleIndex],
-                url: imageDataUrl
-            });
+  const list = document.getElementById('develop-list');
+  list.innerHTML = FRAMES.map((f,i)=>'<div class="develop-row" id="drow-'+i+'"><div class="develop-dot"></div><span>'+f+'</span></div>').join('');
 
-            stopCamera();
-            currentAngleIndex++;
-            renderGallery();
-            showScreen('screen-details');
-        }
+  for(let i=0;i<state.captured.length;i++){
+    const row = document.getElementById('drow-'+i);
+    row.classList.add('active');
+    if(state.captured[i]){
+      state.captured[i].processed = await applyStudioEffect(state.captured[i].original);
+    }
+    await sleep(360);
+    row.classList.remove('active'); row.classList.add('done');
+  }
 
-        // --- Gallery & Processing Logic ---
-        function renderGallery() {
-            const grid = document.getElementById('gallery-grid');
-            grid.innerHTML = '';
-            
-            document.getElementById('capture-count').innerText = `${capturedImages.length} / ${requiredAngles.length}`;
-            
-            // Show captured images
-            capturedImages.forEach(img => {
-                grid.innerHTML += `
-                    <div class="relative bg-slate-700 rounded-lg overflow-hidden aspect-video border border-slate-600">
-                        <img src="${img.url}" class="w-full h-full object-cover opacity-80">
-                        <div class="absolute bottom-0 left-0 right-0 bg-black/60 text-[10px] p-1 text-center font-bold">
-                            ${img.angle}
-                        </div>
-                    </div>`;
-            });
+  document.getElementById('studio-sub').textContent = 'Writing your listing description…';
+  const desc = await generateDescription();
+  document.getElementById('listing-desc').value = desc || '';
 
-            // Show placeholders for remaining
-            for(let i = capturedImages.length; i < requiredAngles.length; i++) {
-                grid.innerHTML += `
-                    <div class="bg-slate-800 rounded-lg flex items-center justify-center aspect-video border border-dashed border-slate-600 text-slate-500 text-xs">
-                        Pending: ${requiredAngles[i].split(' ')[0]}
-                    </div>`;
-            }
+  document.getElementById('studio-title').textContent = 'Sheet Ready';
+  document.getElementById('studio-sub').textContent = 'Review the frames and description, then save.';
+  renderResultGrid();
+  document.getElementById('studio-results').style.display = 'block';
+}
 
-            // Toggle UI buttons based on state
-            if (capturedImages.length >= requiredAngles.length) {
-                document.getElementById('btn-start-shoot').classList.add('hidden');
-                document.getElementById('btn-process-ai').classList.remove('hidden');
-            } else {
-                document.getElementById('btn-start-shoot').classList.remove('hidden');
-                document.getElementById('btn-start-shoot').innerText = `Open Camera (${capturedImages.length}/${requiredAngles.length})`;
-                document.getElementById('btn-process-ai').classList.add('hidden');
-            }
-        }
+// Studio background pass — real, in-browser image processing (gradient backdrop,
+// contrast/levels pass, feathered vignette, and a soft floor reflection). This is a
+// stylistic enhancement, not true subject segmentation.
+//
+// To swap in true background removal, call a service like Photoroom or remove.bg here:
+//
+//   const formData = new FormData();
+//   formData.append('image_file', dataURLtoFile(dataUrl, 'frame.jpg'));
+//   formData.append('background.prompt', 'grey circular dealership turntable, studio lighting, soft shadows');
+//   const res = await fetch('https://image-api.photoroom.com/v2/edit', {
+//     method:'POST', headers:{ 'x-api-key':'YOUR_API_KEY' }, body: formData
+//   });
+//   if(res.ok){ return await blobToDataUrl(await res.blob()); }
+//
+function applyStudioEffect(dataUrl){
+  return new Promise((resolve)=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const w = img.width, h = img.height;
+      const pad = Math.round(h*0.16);
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h+pad;
+      const ctx = canvas.getContext('2d');
 
-        async function processAllWithAI() {
-            showScreen('screen-result');
-            document.getElementById('result-title').innerText = "AI Studio Rendering...";
-            
-            // MOCK DELAY: Simulating uploading 3 images to an AI API (like Photoroom)
-            await new Promise(r => setTimeout(r, 3500));
-            
-            document.getElementById('loading-spinner').classList.add('hidden');
-            const finalGallery = document.getElementById('final-gallery');
-            finalGallery.classList.remove('hidden');
-            finalGallery.innerHTML = '';
+      const bg = ctx.createLinearGradient(0,0,0,h+pad);
+      bg.addColorStop(0,'#3d3d3a'); bg.addColorStop(0.5,'#242422');
+      bg.addColorStop(0.501,'#1b1b19'); bg.addColorStop(1,'#0a0a09');
+      ctx.fillStyle = bg; ctx.fillRect(0,0,w,h+pad);
 
-            document.getElementById('result-title').innerText = "Showroom Ready";
+      ctx.save();
+      ctx.filter = 'contrast(1.08) saturate(1.1) brightness(1.02)';
+      ctx.drawImage(img,0,0,w,h);
+      ctx.restore();
 
-            // Mocking the result: In reality, you'd replace 'img.url' with the API's returned image URL
-            capturedImages.forEach((img, idx) => {
-                finalGallery.innerHTML += `
-                    <div class="bg-slate-800 rounded-lg p-2 border border-slate-700">
-                        <div class="flex justify-between items-center mb-2 px-1">
-                            <span class="text-xs text-slate-400 font-bold">${img.angle}</span>
-                            <span class="text-[10px] text-pink-400">✅ Background Replaced</span>
-                        </div>
-                        <img src="${img.url}" class="w-full rounded object-cover shadow-lg filter contrast-125 saturate-110">
-                    </div>`;
-            });
+      const vign = ctx.createRadialGradient(w/2,h*0.4,h*0.2,w/2,h*0.4,h*0.8);
+      vign.addColorStop(0,'rgba(0,0,0,0)'); vign.addColorStop(1,'rgba(6,6,6,0.5)');
+      ctx.fillStyle = vign; ctx.fillRect(0,0,w,h);
 
-            document.getElementById('btn-save').classList.remove('hidden');
-            document.getElementById('btn-next-car').classList.remove('hidden');
-        }
-    </script>
+      ctx.save();
+      ctx.translate(0, h+pad); ctx.scale(1,-1); ctx.globalAlpha = 0.38;
+      ctx.drawImage(img, 0, h-pad, w, pad, 0, 0, w, pad);
+      ctx.restore();
+
+      const fade = ctx.createLinearGradient(0,h,0,h+pad);
+      fade.addColorStop(0,'rgba(20,20,18,0.15)'); fade.addColorStop(1,'rgba(8,8,7,1)');
+      ctx.fillStyle = fade; ctx.fillRect(0,h,w,pad);
+
+      resolve(canvas.toDataURL('image/jpeg',0.87));
+    };
+    img.onerror = ()=>resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
+function renderResultGrid(){
+  const grid = document.getElementById('result-grid');
+  grid.innerHTML = state.captured.map((c,i)=>{
+    if(!c) return '';
+    return '<div class="result-card">'+
+      '<img id="res-img-'+i+'" src="'+(c.processed||c.original)+'" onclick="toggleBeforeAfter('+i+')">'+
+      '<div class="rc-foot"><span>'+String(i+1).padStart(2,'0')+' · '+FRAMES[i]+'</span><span class="rc-toggle" id="res-tag-'+i+'">AFTER</span></div>'+
+    '</div>';
+  }).join('');
+}
+function toggleBeforeAfter(i){
+  const c = state.captured[i]; if(!c) return;
+  const img = document.getElementById('res-img-'+i);
+  const tag = document.getElementById('res-tag-'+i);
+  const showingAfter = tag.textContent === 'AFTER';
+  img.src = showingAfter ? c.original : (c.processed||c.original);
+  tag.textContent = showingAfter ? 'BEFORE' : 'AFTER';
+}
+
+/* ================= AI DESCRIPTION (Claude, via built-in artifact API) ================= */
+async function generateDescription(){
+  try{
+    const sampleIdx = [0,2,4].filter(i=>state.captured[i]);
+    const images = sampleIdx.map(i=>{
+      const src = state.captured[i].processed || state.captured[i].original;
+      return { type:'image', source:{ type:'base64', media_type:mediaTypeOf(src), data:stripDataUrlPrefix(src) } };
+    });
+    if(images.length===0) return '';
+
+    const vehicleLabel = [state.fields.year, state.fields.make, state.fields.model, state.fields.trim].filter(Boolean).join(' ') || 'this vehicle';
+    const prompt = 'You are writing a short dealership listing description for '+vehicleLabel+' (stock/VIN: '+state.vehicleId+'). Look at the attached photos and write 3-4 concise, appealing sentences describing visible condition, color, and standout features. Do not invent specs or features you cannot see. Return only the description text — no markdown, no headers, no preamble.';
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-6',
+        max_tokens:1000,
+        messages:[{ role:'user', content:[...images, { type:'text', text:prompt }] }]
+      })
+    });
+    if(!response.ok) return '';
+    const data = await response.json();
+    return (data.content||[]).map(b=>b.text||'').join('\n').trim();
+  }catch(e){ console.error('description generation failed', e); return ''; }
+}
+
+/* ================= SAVE / INVENTORY ================= */
+async function saveVehicle(){
+  const btn = document.getElementById('btn-save');
+  const label = document.getElementById('save-btn-label');
+  btn.disabled = true; label.textContent = 'Saving…';
+
+  const images = state.captured.map((c,i)=> c ? { angle:FRAMES[i], original:c.original, processed:c.processed||c.original } : null).filter(Boolean);
+  const record = {
+    id: state.vehicleId, fields: state.fields, date: new Date().toISOString(),
+    description: document.getElementById('listing-desc').value, images
+  };
+  await storeSet('vehicle:'+record.id, JSON.stringify(record));
+
+  const thumb = await resizeDataUrl(images[0].processed, 200);
+  let summary = [];
+  const raw = await storeGet('inventory-summary');
+  try{ summary = raw?JSON.parse(raw):[]; }catch(e){ summary = []; }
+  summary = summary.filter(s=>s.id!==record.id);
+  summary.unshift({ id:record.id, fields:record.fields, date:record.date, thumb });
+  await storeSet('inventory-summary', JSON.stringify(summary));
+  inventoryCache = summary;
+
+  updateInventoryCount(summary.length);
+  btn.disabled = false; label.textContent = 'Saved to Inventory';
+  setTimeout(()=>{ label.textContent = 'Save to Inventory'; }, 2200);
+}
+function updateInventoryCount(n){ document.getElementById('inventory-count').textContent = 'Inventory · '+n; }
+
+async function refreshInventoryCache(){
+  const raw = await storeGet('inventory-summary');
+  try{ inventoryCache = raw?JSON.parse(raw):[]; }catch(e){ inventoryCache = []; }
+  updateInventoryCount(inventoryCache.length);
+  return inventoryCache;
+}
+async function loadRecentStrip(){
+  const list = await refreshInventoryCache();
+  const wrap = document.getElementById('recent-wrap');
+  if(!list.length){ wrap.style.display='none'; return; }
+  wrap.style.display='block';
+  document.getElementById('recent-strip').innerHTML = list.slice(0,6).map(v=>
+    '<div class="recent-item" data-vid="'+escapeHtml(v.id)+'" onclick="openVehicleDetail(this.dataset.vid)">'+
+      '<div class="frame-thumb"><img src="'+v.thumb+'"></div>'+
+      '<span>'+escapeHtml(v.id)+'</span>'+
+    '</div>'
+  ).join('');
+}
+
+async function openGallery(){
+  showScreen('screen-gallery');
+  document.getElementById('gallery-body').innerHTML = '<p style="color:var(--ink-mute); text-align:center; padding:40px 0;">Loading…</p>';
+  await refreshInventoryCache();
+  renderGalleryGrid();
+}
+function renderGalleryGrid(){
+  const q = (document.getElementById('gallery-search').value||'').toLowerCase();
+  const body = document.getElementById('gallery-body');
+  const list = (inventoryCache||[]).filter(v=>{
+    if(!q) return true;
+    const hay = [v.id, v.fields&&v.fields.make, v.fields&&v.fields.model, v.fields&&v.fields.year].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+  if(!list.length){
+    body.innerHTML = '<div class="empty-state">'+ICONS.car+'<p>Nothing on the sheet yet. Start your first walkaround from Home.</p></div>';
+    return;
+  }
+  body.innerHTML = '<div class="gallery-grid">'+list.map(v=>{
+    const label = [v.fields&&v.fields.year, v.fields&&v.fields.make, v.fields&&v.fields.model].filter(Boolean).join(' ') || 'Details pending';
+    const d = new Date(v.date);
+    return '<div class="gallery-card" data-vid="'+escapeHtml(v.id)+'" onclick="openVehicleDetail(this.dataset.vid)">'+
+      '<div class="frame-thumb"><div class="sprocket top"></div><img src="'+v.thumb+'"><div class="sprocket bottom"></div></div>'+
+      '<div class="gc-info"><div class="gc-title">'+escapeHtml(v.id)+'</div><div class="gc-sub">'+escapeHtml(label)+'</div><div class="gc-sub">'+d.toLocaleDateString()+'</div></div>'+
+    '</div>';
+  }).join('')+'</div>';
+}
+
+async function openVehicleDetail(id){
+  state.viewingId = id;
+  showScreen('screen-vehicle-detail');
+  document.getElementById('vd-eyebrow').textContent = id;
+  document.getElementById('vd-title').textContent = 'Loading…';
+  document.getElementById('vd-sub').textContent = '';
+  document.getElementById('vd-grid').innerHTML = '';
+  document.getElementById('vd-desc').textContent = '';
+
+  const raw = await storeGet('vehicle:'+id);
+  if(!raw){ document.getElementById('vd-title').textContent = 'Not found'; return; }
+  let record; try{ record = JSON.parse(raw); }catch(e){ document.getElementById('vd-title').textContent = 'Could not load'; return; }
+
+  const label = [record.fields&&record.fields.year, record.fields&&record.fields.make, record.fields&&record.fields.model, record.fields&&record.fields.trim].filter(Boolean).join(' ');
+  document.getElementById('vd-title').textContent = label || 'Details pending';
+  document.getElementById('vd-sub').textContent = new Date(record.date).toLocaleDateString()+' · '+(record.images||[]).length+' frames';
+  document.getElementById('vd-grid').innerHTML = (record.images||[]).map((img,i)=>
+    '<div class="result-card"><img src="'+(img.processed||img.original)+'"><div class="rc-foot"><span>'+String(i+1).padStart(2,'0')+' · '+escapeHtml(img.angle)+'</span></div></div>'
+  ).join('');
+  document.getElementById('vd-desc').textContent = record.description || 'No description saved.';
+}
+async function deleteCurrentVehicle(){
+  const id = state.viewingId; if(!id) return;
+  if(!confirm('Remove this vehicle from inventory? This cannot be undone.')) return;
+  await storeDelete('vehicle:'+id);
+  let summary = [];
+  const raw = await storeGet('inventory-summary');
+  try{ summary = raw?JSON.parse(raw):[]; }catch(e){}
+  summary = summary.filter(s=>s.id!==id);
+  await storeSet('inventory-summary', JSON.stringify(summary));
+  openGallery();
+}
+
+/* ================= RESET ================= */
+function closeVehicle(){
+  state.vehicleId=''; state.captured = new Array(FRAMES.length).fill(null); state.activeIndex=0;
+  document.getElementById('input-stock-no').value='';
+  goHome();
+}
+
+/* ================= INIT ================= */
+document.addEventListener('DOMContentLoaded', ()=>{ loadRecentStrip(); });
+</script>
 </body>
 </html>
