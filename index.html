@@ -1,849 +1,530 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
-<meta name="theme-color" content="#E8EAE2">
-<title>Walkaround — Dealership Vehicle Photo Sheet</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/html5-qrcode"></script>
-<style>
-  :root{
-    --paper:#E8EAE2; --panel:#F6F6F1; --panel-white:#FFFFFF;
-    --ink:#1C1E18; --ink-soft:#565947; --ink-mute:#8D8F7C;
-    --line:#CBCDBC; --line-strong:#A7A992;
-    --accent:#C1441C; --accent-hover:#A83A18; --accent-ink:#FFF6EC;
-    --stamp:#21506A; --guide:#2F8F5B; --danger:#B23B2E;
-    --r-sm:4px; --r-md:7px; --r-lg:10px;
-    --shadow: 0 1px 0 rgba(28,30,24,0.04), 0 8px 20px -12px rgba(28,30,24,0.25);
-  }
-  *{ box-sizing:border-box; }
-  html,body{ margin:0; padding:0; }
-  body{
-    background:var(--paper); color:var(--ink);
-    font-family:'IBM Plex Sans', sans-serif;
-    min-height:100vh; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
-  }
-  h1,h2,h3,.display{ font-family:'Big Shoulders Display', sans-serif; font-weight:700; letter-spacing:0.01em; text-transform:uppercase; }
-  .mono{ font-family:'IBM Plex Mono', monospace; }
-  button, input, textarea{ font-family:inherit; }
-  ::selection{ background:var(--accent); color:var(--accent-ink); }
-
-  #app{ max-width:480px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column; }
-
-  header.topbar{
-    position:sticky; top:0; z-index:30; display:flex; align-items:center; justify-content:space-between;
-    padding:14px 18px; background:rgba(232,234,226,0.92); backdrop-filter:blur(6px);
-    border-bottom:1px solid var(--line);
-  }
-  .brand{ display:flex; align-items:center; gap:10px; cursor:pointer; }
-  .plate{
-    width:32px; height:32px; background:var(--ink); color:var(--accent-ink);
-    display:flex; align-items:center; justify-content:center; border-radius:3px;
-    font-family:'Big Shoulders Display',sans-serif; font-weight:800; font-size:17px;
-    border-bottom:3px solid var(--accent);
-  }
-  .wordmark{ font-size:16px; letter-spacing:0.06em; line-height:1; }
-  .wordmark small{ display:block; font-family:'IBM Plex Mono',monospace; text-transform:none; letter-spacing:0.1em; font-size:9px; color:var(--ink-mute); margin-top:3px; font-weight:500;}
-  .tag{
-    display:flex; align-items:center; gap:7px; font-size:11px; padding:7px 11px;
-    border:1px dashed var(--line-strong); border-radius:20px; color:var(--ink-soft); cursor:pointer;
-    background:var(--panel);
-  }
-  .tag:hover{ border-color:var(--ink-mute); color:var(--ink); }
-  .tag-dot{ width:6px; height:6px; border-radius:50%; background:var(--accent); }
-
-  main{ flex:1; width:100%; padding:22px 18px 48px; display:flex; flex-direction:column; }
-  .screen{ display:none; }
-  .screen.active{ display:flex; flex-direction:column; flex:1; animation:rise .28s ease; }
-  @keyframes rise{ from{ opacity:0; transform:translateY(8px); } to{ opacity:1; transform:translateY(0); } }
-
-  .card{ background:var(--panel); border:1px solid var(--line); border-radius:var(--r-lg); padding:22px; box-shadow:var(--shadow); }
-  .eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:0.16em; text-transform:uppercase; color:var(--ink-mute); margin:0 0 8px; }
-  h2.title{ font-size:22px; margin:0 0 6px; }
-  p.lede{ font-size:13.5px; color:var(--ink-soft); line-height:1.55; margin:0 0 20px; }
-
-  .btn{
-    display:inline-flex; align-items:center; justify-content:center; gap:8px;
-    font-weight:600; font-size:14px; padding:14px 18px; border-radius:var(--r-md);
-    border:1px solid transparent; cursor:pointer; transition:transform .12s ease, background .12s ease, border-color .12s ease;
-    width:100%; letter-spacing:0.01em;
-  }
-  .btn-stamp{ background:var(--accent); color:var(--accent-ink); }
-  .btn-stamp:hover{ background:var(--accent-hover); }
-  .btn-stamp:active{ transform:scale(0.98); }
-  .btn-outline{ background:transparent; color:var(--ink); border-color:var(--line-strong); }
-  .btn-outline:hover{ background:var(--panel-white); border-color:var(--ink-mute); }
-  .btn-quiet{ background:transparent; color:var(--ink-soft); width:auto; padding:8px 4px; text-decoration:underline; text-decoration-color:var(--line-strong); text-underline-offset:3px; }
-  .btn-quiet:hover{ color:var(--ink); }
-  .btn:disabled{ opacity:0.5; cursor:not-allowed; }
-  .btn svg{ width:16px; height:16px; flex:0 0 auto; }
-
-  label.flabel{ font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:0.12em; color:var(--ink-mute); margin-bottom:6px; display:block; }
-  input[type=text]{
-    width:100%; background:var(--panel-white); border:1px solid var(--line-strong); color:var(--ink);
-    padding:13px 14px; border-radius:var(--r-sm); font-size:15px;
-  }
-  input[type=text].mono-input{ font-family:'IBM Plex Mono',monospace; letter-spacing:0.04em; text-transform:uppercase; }
-  input[type=text]:focus{ outline:none; border-color:var(--stamp); }
-  input[type=text]::placeholder{ color:var(--ink-mute); }
-
-  .rule-divider{ display:flex; align-items:center; gap:12px; color:var(--ink-mute); font-family:'IBM Plex Mono',monospace; font-size:10.5px; text-transform:uppercase; letter-spacing:0.16em; margin:20px 0; }
-  .rule-divider::before,.rule-divider::after{ content:''; flex:1; height:1px; background:var(--line-strong); }
-
-  .recent-strip{ display:flex; gap:10px; overflow-x:auto; padding:2px 2px 6px; }
-  .recent-item{ flex:0 0 auto; width:76px; cursor:pointer; }
-  .recent-item .frame-thumb{ width:76px; height:57px; }
-  .recent-item span{ display:block; font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--ink-mute); margin-top:5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-
-  #reader{ border:1px solid var(--line); border-radius:var(--r-lg); overflow:hidden; width:100%; background:#000; }
-  #reader button{ background:var(--accent); color:var(--accent-ink); border:none; padding:10px 16px; border-radius:6px; font-weight:600; cursor:pointer; margin:10px; }
-  #reader select{ background:var(--panel-white); border:1px solid var(--line-strong); border-radius:6px; padding:7px; margin:0 10px 10px; }
-  #reader__scan_region img{ display:none !important; }
-
-  .id-plate{
-    display:flex; align-items:center; justify-content:space-between; background:var(--ink); color:var(--accent-ink);
-    border-radius:var(--r-md); padding:15px 18px; margin-bottom:18px;
-  }
-  .id-plate .l1{ font-family:'IBM Plex Mono',monospace; font-size:9.5px; letter-spacing:0.16em; text-transform:uppercase; opacity:0.6; }
-  .id-plate .l2{ font-family:'IBM Plex Mono',monospace; font-size:16px; letter-spacing:0.05em; margin-top:2px; }
-
-  .spec-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:22px; }
-  .spec-grid input{ font-size:13.5px; padding:10px 12px; }
-
-  .section-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:10px; }
-  .section-head h3{ font-size:16px; margin:0; }
-  .section-head .count{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft); }
-
-  .film-track{ height:5px; background:var(--panel-white); border:1px solid var(--line); border-radius:99px; overflow:hidden; margin-bottom:20px; }
-  .film-fill{ height:100%; background:var(--accent); transition:width .3s ease; }
-
-  .frame-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:22px; }
-  .frame{ position:relative; cursor:pointer; }
-  .frame-thumb{
-    position:relative; aspect-ratio:4/3; border-radius:var(--r-md); overflow:hidden;
-    background:var(--panel-white); border:1px solid var(--line-strong);
-  }
-  .frame-thumb img{ width:100%; height:100%; object-fit:cover; display:block; }
-  .sprocket{ height:9px; background:var(--ink); background-image:radial-gradient(circle at center, var(--paper) 2.6px, transparent 2.8px); background-size:14px 9px; background-repeat:repeat-x; background-position:7px center; }
-  .frame-thumb .sprocket{ position:absolute; left:0; right:0; }
-  .frame-thumb .sprocket.top{ top:0; } .frame-thumb .sprocket.bottom{ bottom:0; }
-  .frame-num{ position:absolute; top:12px; left:6px; font-family:'IBM Plex Mono',monospace; font-size:9px; color:#fff; background:rgba(0,0,0,0.45); padding:1px 5px; border-radius:3px; z-index:2; }
-  .frame-label{ text-align:center; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft); margin-top:7px; letter-spacing:0.02em; }
-  .frame.empty .frame-thumb{ display:flex; align-items:center; justify-content:center; border-style:dashed; }
-  .frame.empty .frame-thumb svg{ width:20px; height:20px; color:var(--ink-mute); }
-  .mark{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:2; }
-  .mark svg{ width:56%; height:56%; color:var(--accent); filter:drop-shadow(0 1px 1px rgba(0,0,0,0.35)); }
-  .retake-chip{ position:absolute; bottom:12px; right:6px; font-family:'IBM Plex Mono',monospace; font-size:8.5px; color:#fff; background:rgba(0,0,0,0.5); padding:2px 6px; border-radius:3px; z-index:2; letter-spacing:0.05em; }
-
-  #camera-container{ position:relative; width:100%; border-radius:var(--r-lg); overflow:hidden; background:#0a0a09; aspect-ratio:3/4; }
-  #video-feed{ width:100%; height:100%; object-fit:cover; display:block; }
-  .viewfinder{ position:absolute; top:12%; left:7%; right:7%; bottom:24%; pointer-events:none; }
-  .vf-corner{ position:absolute; width:26px; height:26px; border-color:var(--guide); border-style:solid; }
-  .vf-tl{ top:0; left:0; border-width:3px 0 0 3px; } .vf-tr{ top:0; right:0; border-width:3px 3px 0 0; }
-  .vf-bl{ bottom:0; left:0; border-width:0 0 3px 3px; } .vf-br{ bottom:0; right:0; border-width:0 3px 3px 0; }
-  .vf-caption{ position:absolute; bottom:-28px; left:0; right:0; text-align:center; font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-mute); text-transform:uppercase; letter-spacing:0.14em; }
-  .shutter-row{ display:flex; justify-content:center; margin-top:36px; }
-  .shutter{ width:70px; height:70px; border-radius:50%; background:var(--panel-white); border:5px solid var(--ink); box-shadow:0 0 0 3px var(--paper), 0 6px 14px rgba(0,0,0,0.2); cursor:pointer; }
-  .shutter:active{ transform:scale(0.93); }
-  .cam-fallback{ text-align:center; padding:48px 20px; }
-  .cam-fallback svg{ width:34px; height:34px; color:var(--ink-mute); }
-
-  .develop-list{ display:flex; flex-direction:column; gap:11px; margin:20px 0 8px; }
-  .develop-row{ display:flex; align-items:center; gap:12px; font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--ink-mute); }
-  .develop-row.active{ color:var(--ink); }
-  .develop-row.done{ color:var(--ink-soft); }
-  .develop-dot{ width:18px; height:18px; border-radius:50%; border:2px solid var(--line-strong); flex:0 0 auto; }
-  .develop-row.active .develop-dot{ border-color:var(--accent); border-top-color:transparent; animation:spin .7s linear infinite; }
-  .develop-row.done .develop-dot{ border-color:var(--accent); background:var(--accent); position:relative; }
-  @keyframes spin{ to{ transform:rotate(360deg); } }
-
-  .result-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px; }
-  .result-card{ border-radius:var(--r-md); overflow:hidden; border:1px solid var(--line-strong); background:var(--panel-white); }
-  .result-card img{ width:100%; aspect-ratio:4/3; object-fit:cover; display:block; cursor:pointer; }
-  .rc-foot{ display:flex; align-items:center; justify-content:space-between; padding:8px 10px; font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--ink-soft); }
-  .rc-toggle{ padding:2px 6px; border-radius:3px; background:var(--panel); border:1px solid var(--line-strong); letter-spacing:0.05em; }
-
-  .note{ font-size:11px; color:var(--ink-mute); line-height:1.5; margin:0 0 18px; padding:10px 12px; background:var(--panel-white); border:1px solid var(--line); border-radius:var(--r-sm); }
-  .note code{ font-family:'IBM Plex Mono',monospace; background:var(--paper); padding:1px 4px; border-radius:3px; }
-
-  textarea.notecard{
-    width:100%; background:var(--panel-white); border:1px solid var(--line-strong); color:var(--ink);
-    padding:12px 14px; border-radius:var(--r-sm); font-size:13.5px; font-family:'IBM Plex Sans',sans-serif;
-    resize:vertical; min-height:140px; line-height:28px;
-    background-image:repeating-linear-gradient(to bottom, transparent 0 27px, var(--line) 27px 28px);
-  }
-  textarea.notecard:focus{ outline:none; border-color:var(--stamp); }
-
-  .gallery-toolbar{ margin-bottom:16px; }
-  .gallery-grid{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  .gallery-card{ cursor:pointer; }
-  .gallery-card .frame-thumb{ aspect-ratio:4/3; }
-  .gc-info{ padding:8px 2px 0; }
-  .gc-title{ font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:600; }
-  .gc-sub{ font-size:10.5px; color:var(--ink-mute); margin-top:1px; }
-
-  .empty-state{ text-align:center; padding:64px 20px; color:var(--ink-mute); }
-  .empty-state svg{ width:30px; height:30px; margin-bottom:14px; opacity:0.6; }
-  .empty-state p{ font-size:13.5px; line-height:1.6; max-width:280px; margin:0 auto; }
-
-  .back-row{ display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
-
-  @media (prefers-reduced-motion: reduce){ *{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; } }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dealership Hand-Off Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background-color: #f9fafb; }
+        
+        .main-container { display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 256px; height: 100vh; background-color: white; border-right: 1px solid #e5e7eb; padding: 24px; display: flex; flex-direction: column; overflow-y: auto; }
+        .sidebar h1 { font-size: 24px; font-weight: bold; color: #111827; margin-bottom: 32px; }
+        .sidebar-buttons { display: flex; flex-direction: column; gap: 16px; flex: 1; }
+        .sidebar-btn { width: 100%; padding: 16px 24px; border-radius: 8px; font-weight: 600; border: none; cursor: pointer; transition: all 0.3s; font-size: 16px; background-color: #f3f4f6; color: #374151; display: flex; align-items: center; gap: 12px; position: relative; }
+        .sidebar-btn:hover:not(.active) { background-color: #e5e7eb; }
+        .sidebar-btn.active { background-color: #3b82f6; color: white; }
+        .sidebar-btn span { font-size: 24px; }
+        .badge-count { background-color: #ef4444; color: white; border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-weight: bold; margin-left: auto; }
+        .content { flex: 1; overflow-y: auto; padding: 32px; }
+        .view { display: none; }
+        .view.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        
+        .max-width { max-width: 900px; margin: 0 auto; }
+        h2 { font-size: 32px; font-weight: bold; color: #111827; margin-bottom: 8px; }
+        .subtitle { color: #4b5563; margin-bottom: 32px; }
+        .form-card { background-color: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 32px; }
+        .form-group { margin-bottom: 24px; }
+        .form-group.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        label { display: block; font-size: 14px; font-weight: 600; color: #111827; margin-bottom: 8px; }
+        .required { color: #ef4444; font-weight: bold; }
+        input[type="text"], input[type="date"], input[type="time"] { width: 100%; padding: 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 16px; font-family: inherit; }
+        input[type="text"]:focus, input[type="date"]:focus, input[type="time"]:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1); }
+        input[type="file"] { display: none; }
+        
+        .image-upload-box { border: 3px dashed #cbd5e1; border-radius: 12px; padding: 40px 20px; text-align: center; cursor: pointer; transition: all 0.3s; background-color: #f9fafb; min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .image-upload-box:hover { border-color: #3b82f6; background-color: #eff6ff; }
+        .image-upload-box.has-image { border-color: #10b981; background-color: #f0fdf4; border-style: solid; }
+        .image-upload-box p { margin: 0; }
+        .image-upload-box p:first-child { font-size: 18px; font-weight: 600; color: #374151; margin-bottom: 8px; }
+        .image-upload-box p:last-child { font-size: 14px; color: #6b7280; }
+        .image-preview { max-width: 300px; max-height: 300px; border-radius: 8px; border: 2px solid #10b981; object-fit: cover; margin-top: 16px; display: none; }
+        .image-status { font-size: 14px; color: #10b981; margin-top: 12px; font-weight: 600; display: none; }
+        .image-status.show { display: block; }
+        
+        .btn-primary { width: 100%; background-color: #3b82f6; color: white; padding: 16px; font-size: 18px; font-weight: 600; border: none; border-radius: 8px; cursor: pointer; margin-top: 24px; transition: all 0.2s; }
+        .btn-primary:hover { background-color: #2563eb; }
+        .btn-primary:active { transform: scale(0.98); }
+        
+        .recent-section { margin-top: 32px; padding-top: 32px; border-top: 1px solid #e5e7eb; }
+        .recent-section p:first-child { font-size: 14px; color: #4b5563; font-weight: 600; margin-bottom: 12px; }
+        .recent-item { font-size: 14px; color: #374151; margin-bottom: 8px; }
+        
+        .warning-box { background-color: #fef3c7; border: 1px solid #fcd34d; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; color: #92400e; font-size: 14px; font-weight: 500; }
+        
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-bottom: 32px; }
+        .stat-card { border-radius: 8px; padding: 24px; border: 1px solid #e5e7eb; }
+        .stat-card.blue { background-color: #eff6ff; border-color: #bfdbfe; }
+        .stat-card.green { background-color: #f0fdf4; border-color: #bbf7d0; }
+        .stat-card.orange { background-color: #fff7ed; border-color: #fed7aa; }
+        .stat-label { font-size: 14px; margin-bottom: 8px; }
+        .stat-card.blue .stat-label { color: #1e40af; }
+        .stat-card.green .stat-label { color: #166534; }
+        .stat-card.orange .stat-label { color: #9a3412; }
+        .stat-value { font-size: 36px; font-weight: bold; }
+        .stat-card.blue .stat-value { color: #1e3a8a; }
+        .stat-card.green .stat-value { color: #15803d; }
+        .stat-card.orange .stat-value { color: #b45309; }
+        
+        /* Data Table Styles */
+        .table-container { background-color: white; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background-color: #f3f4f6; padding: 16px; text-align: left; font-weight: 600; color: #111827; font-size: 14px; border-bottom: 2px solid #e5e7eb; }
+        td { padding: 14px 16px; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+        tr:hover { background-color: #f9fafb; }
+        tr:last-child td { border-bottom: none; }
+        
+        .stock-badge { background-color: #dbeafe; color: #1e40af; padding: 4px 8px; border-radius: 4px; font-weight: 600; }
+        .vehicle-info { font-weight: 500; color: #111827; }
+        .vehicle-meta { font-size: 13px; color: #6b7280; }
+        
+        .action-buttons { display: flex; gap: 6px; }
+        .btn-small { padding: 8px 12px; font-size: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; transition: all 0.2s; }
+        .btn-recaptured { background-color: #10b981; color: white; }
+        .btn-recaptured:hover { background-color: #059669; }
+        .btn-skip { background-color: #6b7280; color: white; }
+        .btn-skip:hover { background-color: #4b5563; }
+        .btn-small:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .empty-queue { text-align: center; padding: 48px 24px; color: #6b7280; }
+        
+        .photo-modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.7); align-items: center; justify-content: center; z-index: 1000; }
+        .photo-modal.show { display: flex; }
+        .photo-modal img { max-width: 90%; max-height: 90%; border-radius: 8px; box-shadow: 0 20px 25px rgba(0,0,0,0.3); cursor: pointer; }
+        
+        @media (max-width: 768px) {
+            .main-container { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; border-right: none; border-bottom: 1px solid #e5e7eb; }
+            .sidebar h1 { display: none; }
+            .sidebar-buttons { grid-template-columns: 1fr 1fr; display: grid; }
+            .sidebar-btn > div { display: none; }
+            .sidebar-btn.active > div { display: block; }
+            .content { padding: 16px; flex: 1; }
+            .form-card { padding: 16px; }
+            .form-group.grid-2 { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr; }
+            table { font-size: 12px; }
+            th, td { padding: 10px; }
+            .action-buttons { flex-direction: column; }
+            .btn-small { width: 100%; }
+        }
+    </style>
 </head>
 <body>
-<div id="app">
-
-  <header class="topbar">
-    <div class="brand" onclick="goHome()">
-      <div class="plate">W</div>
-      <div class="wordmark">WALKAROUND<small>Dealership Photo Sheet</small></div>
-    </div>
-    <div class="tag" onclick="openGallery()">
-      <span class="tag-dot"></span>
-      <span id="inventory-count" class="mono">Inventory</span>
-    </div>
-  </header>
-
-  <main>
-
-    <!-- HOME -->
-    <section id="screen-home" class="screen active">
-      <div class="card">
-        <p class="eyebrow">New Entry</p>
-        <h2 class="title">Start a Walkaround</h2>
-        <p class="lede">Scan the window-sticker barcode, or key in a stock number, to open a fresh proof sheet for this vehicle.</p>
-        <button class="btn btn-outline" onclick="goToScan()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="3" y1="12" x2="21" y2="12"/></svg>
-          Scan Barcode
-        </button>
-        <div class="rule-divider">or</div>
-        <label class="flabel">Stock Number / VIN</label>
-        <input type="text" id="input-stock-no" class="mono-input" placeholder="e.g. STK-9921" autocomplete="off" style="margin-bottom:14px;" onkeydown="if(event.key==='Enter')processStockNumber()">
-        <button class="btn btn-stamp" onclick="processStockNumber()">
-          Open Sheet
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        </button>
-      </div>
-
-      <div id="recent-wrap" style="margin-top:28px; display:none;">
-        <div class="section-head">
-          <span class="flabel" style="margin:0;">Recent Sheets</span>
-          <span onclick="openGallery()" style="font-family:'IBM Plex Mono',monospace; font-size:11.5px; color:var(--stamp); cursor:pointer;">View all →</span>
+    <div class="main-container">
+        <div class="sidebar">
+            <h1>DealerFlow</h1>
+            <div class="sidebar-buttons">
+                <button id="detailerBtn" onclick="switchRole('detailer')" class="sidebar-btn active">
+                    <span>📋</span>
+                    <div><div>Detailer</div><div>Enter vehicles</div></div>
+                </button>
+                <button id="photographerBtn" onclick="switchRole('photographer')" class="sidebar-btn" style="position: relative;">
+                    <span>📸</span>
+                    <div><div>Photographer</div><div>Capture queue</div></div>
+                    <div id="queueBadge" class="badge-count">0</div>
+                </button>
+            </div>
         </div>
-        <div class="recent-strip" id="recent-strip"></div>
-      </div>
-    </section>
 
-    <!-- SCAN -->
-    <section id="screen-scan" class="screen">
-      <p class="eyebrow">Barcode Scanner</p>
-      <h2 class="title" style="margin-bottom:14px;">Align Sticker in Frame</h2>
-      <div id="reader"></div>
-      <p id="scan-status" class="mono" style="font-size:12.5px; color:var(--stamp); text-align:center; margin-top:16px;">Initializing scanner…</p>
-      <button class="btn btn-quiet" style="margin:18px auto 0;" onclick="cancelScan(); goHome();">Cancel</button>
-    </section>
+        <div class="content">
+            <!-- DETAILER VIEW -->
+            <div id="detailerView" class="view active">
+                <div class="max-width">
+                    <h2>Detail Submission</h2>
+                    <p class="subtitle">Submit a vehicle when detail is complete</p>
+                    <div class="form-card">
+                        <div class="warning-box">⚠️ All fields including photo are REQUIRED to submit</div>
+                        <div id="vehicleForm">
+                            <div class="form-group grid-2">
+                                <div>
+                                    <label>Date</label>
+                                    <input type="date" id="dateInput" required>
+                                </div>
+                                <div>
+                                    <label>Time</label>
+                                    <input type="time" id="timeInput" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Stock Number</label>
+                                <input type="text" id="stockInput" placeholder="e.g., 12345" required>
+                            </div>
+                            <div class="form-group grid-2">
+                                <div>
+                                    <label>Year</label>
+                                    <input type="text" id="yearInput" placeholder="e.g., 2022" required>
+                                </div>
+                                <div>
+                                    <label>Make</label>
+                                    <input type="text" id="makeInput" placeholder="e.g., Toyota" required>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label>Model</label>
+                                <input type="text" id="modelInput" placeholder="e.g., Camry" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Vehicle Photo <span class="required">*REQUIRED</span></label>
+                                <div class="image-upload-box" id="imageUploadBox" onclick="document.getElementById('imageInput').click()">
+                                    <p>📷 Click to upload image</p>
+                                    <p>or drag and drop</p>
+                                    <img id="imagePreview" class="image-preview" alt="Vehicle photo">
+                                </div>
+                                <input type="file" id="imageInput" accept="image/*" onchange="previewImage(event)">
+                                <p id="imageFileName" class="image-status">✅ Image selected and ready!</p>
+                            </div>
+                            <button type="button" class="btn-primary" onclick="handleSubmit()">Submit to Photographer →</button>
+                        </div>
+                        <div class="recent-section">
+                            <p>Recently submitted:</p>
+                            <div id="recentSubmissions">
+                                <p class="recent-item">No submissions yet</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
 
-    <!-- HUB -->
-    <section id="screen-hub" class="screen">
-      <div class="id-plate">
-        <div><div class="l1">Stock / VIN</div><div class="l2" id="hub-id">—</div></div>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="22" height="22" style="opacity:0.55;"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm14 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM3 17V11l2-5h14l2 5v6"/></svg>
-      </div>
+            <!-- PHOTOGRAPHER VIEW -->
+            <div id="photographerView" class="view">
+                <div class="max-width" style="max-width: 1400px;">
+                    <h2>Capture Queue</h2>
+                    <p class="subtitle">All vehicle submissions (grayed out = completed)</p>
+                    
+                    <div class="stats-grid">
+                        <div class="stat-card blue">
+                            <p class="stat-label">In Queue</p>
+                            <p class="stat-value" id="totalInQueue">0</p>
+                        </div>
+                        <div class="stat-card green">
+                            <p class="stat-label">Recaptured Today</p>
+                            <p class="stat-value" id="totalRecaptured">0</p>
+                        </div>
+                        <div class="stat-card orange">
+                            <p class="stat-label">No Need Recapture</p>
+                            <p class="stat-value" id="totalSkipped">0</p>
+                        </div>
+                    </div>
 
-      <div class="spec-grid">
-        <div><label class="flabel">Year</label><input type="text" id="f-year"></div>
-        <div><label class="flabel">Make</label><input type="text" id="f-make"></div>
-        <div><label class="flabel">Model</label><input type="text" id="f-model"></div>
-        <div><label class="flabel">Trim</label><input type="text" id="f-trim"></div>
-      </div>
-
-      <div class="section-head">
-        <h3>The Walkaround</h3>
-        <span class="count" id="capture-count">0 / 8 frames</span>
-      </div>
-      <div class="film-track"><div class="film-fill" id="film-fill" style="width:0%;"></div></div>
-
-      <div class="frame-grid" id="frame-grid"></div>
-
-      <button id="btn-start-shoot" class="btn btn-stamp" onclick="handleMainShootButton()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-        <span id="shoot-btn-label">Open Camera</span>
-      </button>
-      <button id="btn-process-ai" class="btn btn-stamp" style="display:none;" onclick="generateShowroom()">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>
-        Develop the Sheet
-      </button>
-      <button class="btn btn-quiet" style="margin:16px auto 0;" onclick="closeVehicle()">Close this vehicle</button>
-    </section>
-
-    <!-- CAMERA -->
-    <section id="screen-camera" class="screen">
-      <div class="back-row">
-        <button class="btn btn-quiet" style="margin:0;" onclick="cancelCamera()">Cancel</button>
-        <h2 id="camera-instruction" class="mono" style="font-size:13.5px; margin:0; color:var(--stamp); text-transform:uppercase; letter-spacing:0.08em;">Front</h2>
-        <div style="width:50px;"></div>
-      </div>
-      <div id="camera-live">
-        <div id="camera-container">
-          <video id="video-feed" autoplay playsinline muted></video>
-          <div class="viewfinder">
-            <div class="vf-corner vf-tl"></div><div class="vf-corner vf-tr"></div>
-            <div class="vf-corner vf-bl"></div><div class="vf-corner vf-br"></div>
-            <div class="vf-caption">Fit vehicle in frame</div>
-          </div>
+                    <div class="table-container">
+                        <table id="vehiclesTable">
+                            <thead>
+                                <tr>
+                                    <th style="width: 10%;">Date</th>
+                                    <th style="width: 8%;">Time</th>
+                                    <th style="width: 12%;">Stock #</th>
+                                    <th style="width: 8%;">Year</th>
+                                    <th style="width: 15%;">Make</th>
+                                    <th style="width: 15%;">Model</th>
+                                    <th style="width: 12%;">Photo</th>
+                                    <th style="width: 20%;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vehiclesTableBody">
+                                <tr>
+                                    <td colspan="8" class="empty-queue">
+                                        No vehicles in queue yet<br>
+                                        <span style="font-size: 12px;">Vehicles will appear here when detailers submit</span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div class="shutter-row"><button class="shutter" onclick="takePhoto()" aria-label="Take photo"></button></div>
-      </div>
-      <div id="camera-fallback" class="cam-fallback" style="display:none;">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-        <p style="font-size:13.5px; color:var(--ink-soft); margin:14px 0 22px;">Live preview isn't available here.<br>Use your phone's camera instead.</p>
-        <label class="btn btn-stamp" style="cursor:pointer; width:auto; padding:14px 24px; display:inline-flex;">
-          Take Photo
-          <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleFileFallback(event)">
-        </label>
-      </div>
-      <canvas id="photo-canvas" style="display:none;"></canvas>
-    </section>
+    </div>
 
-    <!-- STUDIO / RESULTS -->
-    <section id="screen-studio" class="screen">
-      <p class="eyebrow" id="studio-eyebrow">In the Darkroom</p>
-      <h2 class="title" id="studio-title">Developing the Sheet</h2>
-      <p class="lede" id="studio-sub">Applying studio backgrounds and drafting your listing copy.</p>
+    <!-- Photo Modal -->
+    <div id="photoModal" class="photo-modal" onclick="closePhotoModal()">
+        <img id="modalPhoto" alt="Vehicle photo">
+    </div>
 
-      <div class="develop-list" id="develop-list"></div>
+    <script>
+        // Global state
+        let allVehicles = [];
+        let totalRecaptured = 0;
+        let totalSkipped = 0;
+        let imageData = null;
 
-      <div id="studio-results" style="display:none;">
-        <div class="result-grid" id="result-grid"></div>
-        <p class="note">Backgrounds are enhanced right in your browser — a studio backdrop, reflection, and light correction, no image ever leaves your device for this step. For pixel-perfect background removal, wire a service like Photoroom or remove.bg into <code>applyStudioEffect()</code> — the drop-in spot is commented in the code.</p>
-        <label class="flabel">Listing Description</label>
-        <textarea class="notecard" id="listing-desc" placeholder="Drafting from your photos… feel free to rewrite before saving."></textarea>
-        <div style="height:16px;"></div>
-        <button id="btn-save" class="btn btn-stamp" onclick="saveVehicle()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-          <span id="save-btn-label">Save to Inventory</span>
-        </button>
-        <button class="btn btn-quiet" style="margin:14px auto 0;" onclick="closeVehicle()">Process next vehicle</button>
-      </div>
-    </section>
+        function setTodayDate() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('dateInput').value = today;
+        }
 
-    <!-- GALLERY -->
-    <section id="screen-gallery" class="screen">
-      <div class="back-row">
-        <h2 class="title" style="margin:0;">Inventory</h2>
-        <button class="btn btn-outline" style="width:auto; padding:9px 14px;" onclick="goHome()">+ New</button>
-      </div>
-      <div class="gallery-toolbar">
-        <input type="text" id="gallery-search" placeholder="Search stock #, make, or model…" oninput="renderGalleryGrid()">
-      </div>
-      <div id="gallery-body"></div>
-    </section>
+        function setCurrentTime() {
+            const now = new Date();
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            document.getElementById('timeInput').value = `${hours}:${minutes}`;
+        }
 
-    <!-- VEHICLE DETAIL -->
-    <section id="screen-vehicle-detail" class="screen">
-      <div class="back-row">
-        <button class="btn btn-quiet" style="margin:0;" onclick="openGallery()">← Back</button>
-        <button class="btn btn-quiet" style="margin:0; color:var(--danger); text-decoration-color:var(--danger);" onclick="deleteCurrentVehicle()">Delete</button>
-      </div>
-      <p class="eyebrow" id="vd-eyebrow"></p>
-      <h2 class="title" id="vd-title" style="margin-bottom:4px;"></h2>
-      <p class="lede" id="vd-sub" style="margin-bottom:18px;"></p>
-      <div class="result-grid" id="vd-grid"></div>
-      <label class="flabel">Listing Description</label>
-      <p id="vd-desc" style="font-size:13.5px; line-height:1.65; color:var(--ink-soft); margin-top:6px;"></p>
-    </section>
+        function previewImage(event) {
+            const file = event.target.files[0];
+            if (!file) return;
 
-  </main>
-</div>
+            if (file.size > 5000000) {
+                alert('Image too large (max 5MB)');
+                return;
+            }
 
-<script>
-/* ================= ICONS ================= */
-const ICONS = {
-  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>',
-  car:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 17h14M5 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm14 0a2 2 0 1 0 4 0 2 2 0 0 0-4 0zM3 17V11l2-5h14l2 5v6"/></svg>',
-  mark:'<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><path d="M50 6 C74 4 92 22 94 46 C96 70 80 92 54 94 C28 96 6 80 5 54 C4 30 22 8 50 6 Z"/></svg>'
-};
-function iconHTML(name,size){ return '<span style="display:inline-flex;width:'+(size||16)+'px;height:'+(size||16)+'px;">'+ (ICONS[name]||'') +'</span>'; }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                imageData = e.target.result;
+                document.getElementById('imagePreview').src = imageData;
+                document.getElementById('imagePreview').style.display = 'block';
+                document.getElementById('imageFileName').classList.add('show');
+                document.getElementById('imageUploadBox').classList.add('has-image');
+                console.log('✅ Image loaded');
+            };
+            reader.readAsDataURL(file);
+        }
 
-/* ================= CONSTANTS ================= */
-const FRAMES = ['Front','Front-Left 3/4','Driver Side','Rear-Left 3/4','Rear','Rear-Right 3/4','Passenger Side','Front-Right 3/4'];
+        function handleSubmit() {
+            const date = document.getElementById('dateInput').value;
+            const time = document.getElementById('timeInput').value;
+            const stock = document.getElementById('stockInput').value;
+            const year = document.getElementById('yearInput').value;
+            const make = document.getElementById('makeInput').value;
+            const model = document.getElementById('modelInput').value;
 
-const state = {
-  vehicleId:'',
-  fields:{ year:'', make:'', model:'', trim:'' },
-  captured: new Array(FRAMES.length).fill(null),
-  activeIndex:0,
-  videoStream:null,
-  qrScanner:null,
-  viewingId:null
-};
-let inventoryCache = [];
+            console.log('📝 Form submitted:', { date, time, stock, year, make, model, hasImage: !!imageData });
 
-/* ================= STORAGE HELPERS ================= */
-async function storeGet(key){ try{ const r = await window.storage.get(key,false); return r?r.value:null; }catch(e){ return null; } }
-async function storeSet(key,value){ try{ return await window.storage.set(key,value,false); }catch(e){ console.error('storage set failed',e); return null; } }
-async function storeDelete(key){ try{ return await window.storage.delete(key,false); }catch(e){ return null; } }
+            if (!date) {
+                alert('❌ Select a date');
+                return;
+            }
+            if (!time) {
+                alert('❌ Select a time');
+                return;
+            }
+            if (!stock) {
+                alert('❌ Enter stock number');
+                return;
+            }
+            if (!year) {
+                alert('❌ Enter year');
+                return;
+            }
+            if (!make) {
+                alert('❌ Enter make');
+                return;
+            }
+            if (!model) {
+                alert('❌ Enter model');
+                return;
+            }
 
-/* ================= NAV ================= */
-function showScreen(id){
-  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-  document.getElementById(id).classList.add('active');
-  window.scrollTo(0,0);
-}
-function goHome(){ stopCameraStream(); cancelScan(); showScreen('screen-home'); loadRecentStrip(); }
-function goToScan(){ showScreen('screen-scan'); startScanner(); }
-function cancelScan(){ if(state.qrScanner){ try{ state.qrScanner.clear().catch(()=>{}); }catch(e){} state.qrScanner=null; } }
+            if (!imageData) {
+                alert('❌ UPLOAD A PHOTO FIRST! Click the upload box and select an image.');
+                console.log('❌ No image data');
+                return;
+            }
 
-/* ================= UTIL ================= */
-function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
-function titleCase(s){ return (s||'').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase()); }
-function looksLikeVin(t){ return /^[A-HJ-NPR-Z0-9]{17}$/i.test((t||'').trim()); }
+            const vehicle = {
+                id: Date.now(),
+                date,
+                time,
+                stock,
+                year,
+                make,
+                model,
+                image: imageData,
+                submitted: new Date().toISOString(),
+                status: 'pending'
+            };
 
-function resizeDataUrl(dataUrl, maxDim){
-  return new Promise((resolve)=>{
-    const img = new Image();
-    img.onload = ()=>{
-      let w=img.width, h=img.height;
-      if(w>=h && w>maxDim){ h=Math.round(h*maxDim/w); w=maxDim; }
-      else if(h>w && h>maxDim){ w=Math.round(w*maxDim/h); h=maxDim; }
-      const c=document.createElement('canvas'); c.width=w; c.height=h;
-      c.getContext('2d').drawImage(img,0,0,w,h);
-      resolve(c.toDataURL('image/jpeg',0.85));
-    };
-    img.onerror = ()=>resolve(dataUrl);
-    img.src = dataUrl;
-  });
-}
-function stripDataUrlPrefix(u){ const i=u.indexOf(','); return i>=0?u.slice(i+1):u; }
-function mediaTypeOf(u){ const m=u.match(/^data:(image\/[a-zA-Z]+);base64,/); return m?m[1]:'image/jpeg'; }
+            allVehicles.unshift(vehicle);
+            console.log('✅ Vehicle added:', vehicle.stock);
+            console.log('📊 Total vehicles:', allVehicles.length);
 
-// Ready to use if you wire in a real background-removal API (see applyStudioEffect)
-function dataURLtoFile(dataurl, filename){
-  const arr=dataurl.split(','); const mime=arr[0].match(/:(.*?);/)[1];
-  const bstr=atob(arr[1]); let n=bstr.length; const u8arr=new Uint8Array(n);
-  while(n--){ u8arr[n]=bstr.charCodeAt(n); }
-  return new File([u8arr], filename, {type:mime});
-}
-function blobToDataUrl(blob){
-  return new Promise((resolve,reject)=>{
-    const reader = new FileReader();
-    reader.onload = ()=>resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
-}
+            saveToStorage();
 
-/* ================= VIN DECODE (NHTSA vPIC — free, public, no key) ================= */
-async function decodeVin(vin){
-  try{
-    const res = await fetch('https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/'+encodeURIComponent(vin)+'?format=json');
-    if(!res.ok) return null;
-    const data = await res.json();
-    const r = data && data.Results && data.Results[0];
-    if(!r) return null;
-    if(!r.Make && !r.Model) return null;
-    return { year:r.ModelYear||'', make:r.Make?titleCase(r.Make):'', model:r.Model||'', trim:r.Trim||'' };
-  }catch(e){ return null; }
-}
+            document.getElementById('dateInput').value = '';
+            document.getElementById('timeInput').value = '';
+            document.getElementById('stockInput').value = '';
+            document.getElementById('yearInput').value = '';
+            document.getElementById('makeInput').value = '';
+            document.getElementById('modelInput').value = '';
+            document.getElementById('imageInput').value = '';
+            imageData = null;
+            document.getElementById('imagePreview').style.display = 'none';
+            document.getElementById('imageFileName').classList.remove('show');
+            document.getElementById('imageUploadBox').classList.remove('has-image');
+            setTodayDate();
+            setCurrentTime();
 
-/* ================= HOME / SETUP ================= */
-function processStockNumber(){
-  const val = document.getElementById('input-stock-no').value.trim();
-  if(!val){ document.getElementById('input-stock-no').focus(); return; }
-  setupVehicle(val);
-}
+            updateAllUI();
 
-async function setupVehicle(idText){
-  cancelScan();
-  state.vehicleId = idText;
-  state.captured = new Array(FRAMES.length).fill(null);
-  state.fields = { year:'', make:'', model:'', trim:'' };
-  document.getElementById('hub-id').textContent = idText;
-  applyFieldsToInputs();
-  showScreen('screen-hub');
-  renderHub();
+            alert('✅ Submitted! Go to Photographer tab →');
+        }
 
-  if(looksLikeVin(idText)){
-    ['f-year','f-make','f-model','f-trim'].forEach(id=>document.getElementById(id).placeholder='Decoding VIN…');
-    const decoded = await decodeVin(idText);
-    if(decoded && (decoded.make || decoded.model)){ state.fields = decoded; }
-    applyFieldsToInputs();
-  }
-}
-function applyFieldsToInputs(){
-  document.getElementById('f-year').value = state.fields.year||'';
-  document.getElementById('f-make').value = state.fields.make||'';
-  document.getElementById('f-model').value = state.fields.model||'';
-  document.getElementById('f-trim').value = state.fields.trim||'';
-  ['f-year','f-make','f-model','f-trim'].forEach(id=>document.getElementById(id).placeholder='—');
-}
-function syncFieldsFromInputs(){
-  state.fields.year = document.getElementById('f-year').value.trim();
-  state.fields.make = document.getElementById('f-make').value.trim();
-  state.fields.model = document.getElementById('f-model').value.trim();
-  state.fields.trim = document.getElementById('f-trim').value.trim();
-}
+        function loadFromStorage() {
+            try {
+                const data = localStorage.getItem('dealerflow_vehicles');
+                if (data) {
+                    allVehicles = JSON.parse(data);
+                    // Ensure all vehicles have status field
+                    allVehicles = allVehicles.map(v => ({...v, status: v.status || 'pending'}));
+                    console.log('📥 Loaded vehicles:', allVehicles.length);
+                }
+                
+                const rec = localStorage.getItem('dealerflow_recaptured');
+                if (rec) totalRecaptured = parseInt(rec);
+                
+                const skip = localStorage.getItem('dealerflow_skipped');
+                if (skip) totalSkipped = parseInt(skip);
 
-/* ================= SCANNER ================= */
-function startScanner(){
-  const statusEl = document.getElementById('scan-status');
-  statusEl.textContent = 'Looking for a barcode…';
-  try{
-    const config = { fps:10, qrbox:{width:260,height:110}, formatsToSupport:[Html5QrcodeSupportedFormats.CODE_39, Html5QrcodeSupportedFormats.CODE_128] };
-    state.qrScanner = new Html5QrcodeScanner('reader', config, false);
-    state.qrScanner.render((decodedText)=>{
-      cancelScan();
-      statusEl.textContent = 'Found it — decoding…';
-      setupVehicle((decodedText||'').trim());
-    }, ()=>{});
-  }catch(e){
-    statusEl.textContent = 'Scanner unavailable — enter the stock number manually instead.';
-  }
-}
+                updateAllUI();
+            } catch (e) {
+                console.error('❌ Load error:', e);
+            }
+        }
 
-/* ================= CAMERA ================= */
-function handleMainShootButton(){
-  const idx = state.captured.findIndex(c=>!c);
-  openCameraForFrame(idx===-1?0:idx);
-}
-function openCameraForFrame(idx){
-  state.activeIndex = idx;
-  document.getElementById('camera-instruction').textContent = FRAMES[idx];
-  showScreen('screen-camera');
-  startLiveCamera();
-}
-async function startLiveCamera(){
-  document.getElementById('camera-live').style.display='block';
-  document.getElementById('camera-fallback').style.display='none';
-  try{
-    state.videoStream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:'environment' }, audio:false });
-    document.getElementById('video-feed').srcObject = state.videoStream;
-  }catch(err){
-    document.getElementById('camera-live').style.display='none';
-    document.getElementById('camera-fallback').style.display='block';
-  }
-}
-function stopCameraStream(){ if(state.videoStream){ state.videoStream.getTracks().forEach(t=>t.stop()); state.videoStream=null; } }
-function cancelCamera(){ stopCameraStream(); showScreen('screen-hub'); }
+        function saveToStorage() {
+            try {
+                localStorage.setItem('dealerflow_vehicles', JSON.stringify(allVehicles));
+                localStorage.setItem('dealerflow_recaptured', totalRecaptured.toString());
+                localStorage.setItem('dealerflow_skipped', totalSkipped.toString());
+                console.log('💾 Saved');
+            } catch (e) {
+                console.error('❌ Save error:', e);
+                alert('Error saving data');
+            }
+        }
 
-function takePhoto(){
-  const video = document.getElementById('video-feed');
-  const canvas = document.getElementById('photo-canvas');
-  canvas.width = video.videoWidth || 1280; canvas.height = video.videoHeight || 960;
-  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
-  const dataUrl = canvas.toDataURL('image/jpeg',0.85);
-  stopCameraStream();
-  commitCapture(dataUrl);
-}
-function handleFileFallback(evt){
-  const file = evt.target.files[0];
-  if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ()=>commitCapture(reader.result);
-  reader.readAsDataURL(file);
-}
-async function commitCapture(dataUrl){
-  const resized = await resizeDataUrl(dataUrl, 1280);
-  state.captured[state.activeIndex] = { original: resized, processed: null };
-  showScreen('screen-hub');
-  renderHub();
-}
+        function switchRole(role) {
+            document.getElementById('detailerView').classList.remove('active');
+            document.getElementById('photographerView').classList.remove('active');
+            document.getElementById('detailerBtn').classList.remove('active');
+            document.getElementById('photographerBtn').classList.remove('active');
 
-/* ================= HUB RENDER ================= */
-function renderHub(){
-  const doneCount = state.captured.filter(Boolean).length;
-  document.getElementById('capture-count').textContent = doneCount+' / '+FRAMES.length+' frames';
-  document.getElementById('film-fill').style.width = Math.round(doneCount/FRAMES.length*100)+'%';
+            if (role === 'detailer') {
+                document.getElementById('detailerView').classList.add('active');
+                document.getElementById('detailerBtn').classList.add('active');
+                setCurrentTime();
+            } else {
+                document.getElementById('photographerView').classList.add('active');
+                document.getElementById('photographerBtn').classList.add('active');
+                updateAllUI();
+            }
+        }
 
-  const grid = document.getElementById('frame-grid');
-  grid.innerHTML = FRAMES.map((label,i)=>{
-    const c = state.captured[i];
-    const num = String(i+1).padStart(2,'0');
-    if(c){
-      return '<div class="frame" onclick="openCameraForFrame('+i+')">'+
-        '<div class="frame-thumb">'+
-          '<div class="sprocket top"></div>'+
-          '<img src="'+c.original+'">'+
-          '<div class="mark">'+ICONS.mark+'</div>'+
-          '<div class="frame-num">'+num+'</div>'+
-          '<div class="retake-chip">RETAKE</div>'+
-          '<div class="sprocket bottom"></div>'+
-        '</div>'+
-        '<div class="frame-label">'+label+'</div>'+
-      '</div>';
-    }
-    return '<div class="frame empty" onclick="openCameraForFrame('+i+')">'+
-      '<div class="frame-thumb">'+
-        '<div class="sprocket top"></div>'+
-        iconHTML('camera',20)+
-        '<div class="frame-num">'+num+'</div>'+
-        '<div class="sprocket bottom"></div>'+
-      '</div>'+
-      '<div class="frame-label">'+label+'</div>'+
-    '</div>';
-  }).join('');
+        function removeVehicle(id, action) {
+            const numId = parseInt(id);
+            const vehicle = allVehicles.find(v => v.id === numId);
+            if (vehicle) {
+                if (action === 'recaptured') {
+                    vehicle.status = 'recaptured';
+                    totalRecaptured++;
+                    console.log('✅ Marked as recaptured:', vehicle.stock);
+                } else if (action === 'skip') {
+                    vehicle.status = 'skipped';
+                    totalSkipped++;
+                    console.log('⏭️ Marked as skipped:', vehicle.stock);
+                }
+            }
+            saveToStorage();
+            updateAllUI();
+        }
 
-  const allDone = doneCount===FRAMES.length;
-  document.getElementById('btn-start-shoot').style.display = allDone?'none':'flex';
-  document.getElementById('btn-process-ai').style.display = allDone?'flex':'none';
-  document.getElementById('shoot-btn-label').textContent = allDone ? 'Open Camera' : 'Open Camera ('+doneCount+'/'+FRAMES.length+')';
-}
+        function updateAllUI() {
+            updateBadge();
+            updateStats();
+            renderTable();
+            updateRecent();
+        }
 
-/* ================= STUDIO PROCESSING ================= */
-async function generateShowroom(){
-  syncFieldsFromInputs();
-  showScreen('screen-studio');
-  document.getElementById('studio-eyebrow').textContent = 'In the Darkroom';
-  document.getElementById('studio-title').textContent = 'Developing the Sheet';
-  document.getElementById('studio-sub').textContent = 'Applying studio backgrounds and drafting your listing copy.';
-  document.getElementById('studio-results').style.display = 'none';
+        function updateBadge() {
+            const pendingCount = allVehicles.filter(v => !v.status || v.status === 'pending').length;
+            document.getElementById('queueBadge').textContent = pendingCount;
+        }
 
-  const list = document.getElementById('develop-list');
-  list.innerHTML = FRAMES.map((f,i)=>'<div class="develop-row" id="drow-'+i+'"><div class="develop-dot"></div><span>'+f+'</span></div>').join('');
+        function updateStats() {
+            const pendingCount = allVehicles.filter(v => !v.status || v.status === 'pending').length;
+            document.getElementById('totalInQueue').textContent = pendingCount;
+            document.getElementById('totalRecaptured').textContent = totalRecaptured;
+            document.getElementById('totalSkipped').textContent = totalSkipped;
+        }
 
-  for(let i=0;i<state.captured.length;i++){
-    const row = document.getElementById('drow-'+i);
-    row.classList.add('active');
-    if(state.captured[i]){
-      state.captured[i].processed = await applyStudioEffect(state.captured[i].original);
-    }
-    await sleep(360);
-    row.classList.remove('active'); row.classList.add('done');
-  }
+        function renderTable() {
+            const tbody = document.getElementById('vehiclesTableBody');
+            
+            if (allVehicles.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="empty-queue">No vehicles in queue yet<br><span style="font-size: 12px;">Vehicles will appear here when detailers submit</span></td></tr>';
+                return;
+            }
 
-  document.getElementById('studio-sub').textContent = 'Writing your listing description…';
-  const desc = await generateDescription();
-  document.getElementById('listing-desc').value = desc || '';
+            tbody.innerHTML = allVehicles.map(v => {
+                const status = v.status || 'pending';
+                const isCompleted = status === 'recaptured' || status === 'skipped';
+                const rowStyle = isCompleted ? 'opacity: 0.5; background-color: #f3f4f6;' : '';
+                const statusBadge = status === 'recaptured' ? '✅ Recaptured' : status === 'skipped' ? '⏭️ Skipped' : '⏳ Pending';
+                const statusColor = status === 'recaptured' ? '#10b981' : status === 'skipped' ? '#6b7280' : '#3b82f6';
+                
+                return `
+                    <tr style="${rowStyle}">
+                        <td>${v.date}</td>
+                        <td>${v.time}</td>
+                        <td><span class="stock-badge">${v.stock}</span></td>
+                        <td>${v.year}</td>
+                        <td>${v.make}</td>
+                        <td>${v.model}</td>
+                        <td><button class="btn-small" onclick="viewPhoto('${v.id}')" ${isCompleted ? 'disabled' : ''}>🖼️ View</button></td>
+                        <td>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <span style="font-size: 12px; font-weight: 600; color: ${statusColor}; padding: 4px 8px; background-color: ${statusColor}15; border-radius: 4px; min-width: 100px;">${statusBadge}</span>
+                                ${!isCompleted ? `
+                                <div class="action-buttons" style="flex: 1;">
+                                    <button class="btn-small btn-recaptured" onclick="removeVehicle('${v.id}', 'recaptured')" style="flex: 1;">✅ Recaptured</button>
+                                    <button class="btn-small btn-skip" onclick="removeVehicle('${v.id}', 'skip')" style="flex: 1;">⏭️ Skip</button>
+                                </div>
+                                ` : ''}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
 
-  document.getElementById('studio-title').textContent = 'Sheet Ready';
-  document.getElementById('studio-sub').textContent = 'Review the frames and description, then save.';
-  renderResultGrid();
-  document.getElementById('studio-results').style.display = 'block';
-}
+        function viewPhoto(vehicleId) {
+            const id = parseInt(vehicleId);
+            const vehicle = allVehicles.find(v => v.id === id);
+            if (vehicle && vehicle.image) {
+                document.getElementById('modalPhoto').src = vehicle.image;
+                document.getElementById('photoModal').classList.add('show');
+            }
+        }
 
-// Studio background pass — real, in-browser image processing (gradient backdrop,
-// contrast/levels pass, feathered vignette, and a soft floor reflection). This is a
-// stylistic enhancement, not true subject segmentation.
-//
-// To swap in true background removal, call a service like Photoroom or remove.bg here:
-//
-//   const formData = new FormData();
-//   formData.append('image_file', dataURLtoFile(dataUrl, 'frame.jpg'));
-//   formData.append('background.prompt', 'grey circular dealership turntable, studio lighting, soft shadows');
-//   const res = await fetch('https://image-api.photoroom.com/v2/edit', {
-//     method:'POST', headers:{ 'x-api-key':'YOUR_API_KEY' }, body: formData
-//   });
-//   if(res.ok){ return await blobToDataUrl(await res.blob()); }
-//
-function applyStudioEffect(dataUrl){
-  return new Promise((resolve)=>{
-    const img = new Image();
-    img.onload = ()=>{
-      const w = img.width, h = img.height;
-      const pad = Math.round(h*0.16);
-      const canvas = document.createElement('canvas');
-      canvas.width = w; canvas.height = h+pad;
-      const ctx = canvas.getContext('2d');
+        function closePhotoModal() {
+            document.getElementById('photoModal').classList.remove('show');
+        }
 
-      const bg = ctx.createLinearGradient(0,0,0,h+pad);
-      bg.addColorStop(0,'#3d3d3a'); bg.addColorStop(0.5,'#242422');
-      bg.addColorStop(0.501,'#1b1b19'); bg.addColorStop(1,'#0a0a09');
-      ctx.fillStyle = bg; ctx.fillRect(0,0,w,h+pad);
+        function updateRecent() {
+            const container = document.getElementById('recentSubmissions');
+            const recent = allVehicles.filter(v => !v.status || v.status === 'pending').slice(0, 3);
+            
+            if (recent.length === 0) {
+                container.innerHTML = '<p class="recent-item">No pending submissions</p>';
+                return;
+            }
 
-      ctx.save();
-      ctx.filter = 'contrast(1.08) saturate(1.1) brightness(1.02)';
-      ctx.drawImage(img,0,0,w,h);
-      ctx.restore();
+            container.innerHTML = recent.map(v => `
+                <p class="recent-item">✅ ${v.date} at ${v.time} • ${v.year} ${v.make} ${v.model} (#${v.stock})</p>
+            `).join('');
+        }
 
-      const vign = ctx.createRadialGradient(w/2,h*0.4,h*0.2,w/2,h*0.4,h*0.8);
-      vign.addColorStop(0,'rgba(0,0,0,0)'); vign.addColorStop(1,'rgba(6,6,6,0.5)');
-      ctx.fillStyle = vign; ctx.fillRect(0,0,w,h);
+        function init() {
+            setTodayDate();
+            setCurrentTime();
+            loadFromStorage();
+            console.log('🚀 App initialized');
+        }
 
-      ctx.save();
-      ctx.translate(0, h+pad); ctx.scale(1,-1); ctx.globalAlpha = 0.38;
-      ctx.drawImage(img, 0, h-pad, w, pad, 0, 0, w, pad);
-      ctx.restore();
-
-      const fade = ctx.createLinearGradient(0,h,0,h+pad);
-      fade.addColorStop(0,'rgba(20,20,18,0.15)'); fade.addColorStop(1,'rgba(8,8,7,1)');
-      ctx.fillStyle = fade; ctx.fillRect(0,h,w,pad);
-
-      resolve(canvas.toDataURL('image/jpeg',0.87));
-    };
-    img.onerror = ()=>resolve(dataUrl);
-    img.src = dataUrl;
-  });
-}
-
-function renderResultGrid(){
-  const grid = document.getElementById('result-grid');
-  grid.innerHTML = state.captured.map((c,i)=>{
-    if(!c) return '';
-    return '<div class="result-card">'+
-      '<img id="res-img-'+i+'" src="'+(c.processed||c.original)+'" onclick="toggleBeforeAfter('+i+')">'+
-      '<div class="rc-foot"><span>'+String(i+1).padStart(2,'0')+' · '+FRAMES[i]+'</span><span class="rc-toggle" id="res-tag-'+i+'">AFTER</span></div>'+
-    '</div>';
-  }).join('');
-}
-function toggleBeforeAfter(i){
-  const c = state.captured[i]; if(!c) return;
-  const img = document.getElementById('res-img-'+i);
-  const tag = document.getElementById('res-tag-'+i);
-  const showingAfter = tag.textContent === 'AFTER';
-  img.src = showingAfter ? c.original : (c.processed||c.original);
-  tag.textContent = showingAfter ? 'BEFORE' : 'AFTER';
-}
-
-/* ================= AI DESCRIPTION (Claude, via built-in artifact API) ================= */
-async function generateDescription(){
-  try{
-    const sampleIdx = [0,2,4].filter(i=>state.captured[i]);
-    const images = sampleIdx.map(i=>{
-      const src = state.captured[i].processed || state.captured[i].original;
-      return { type:'image', source:{ type:'base64', media_type:mediaTypeOf(src), data:stripDataUrlPrefix(src) } };
-    });
-    if(images.length===0) return '';
-
-    const vehicleLabel = [state.fields.year, state.fields.make, state.fields.model, state.fields.trim].filter(Boolean).join(' ') || 'this vehicle';
-    const prompt = 'You are writing a short dealership listing description for '+vehicleLabel+' (stock/VIN: '+state.vehicleId+'). Look at the attached photos and write 3-4 concise, appealing sentences describing visible condition, color, and standout features. Do not invent specs or features you cannot see. Return only the description text — no markdown, no headers, no preamble.';
-
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method:'POST',
-      headers:{ 'Content-Type':'application/json' },
-      body: JSON.stringify({
-        model:'claude-sonnet-4-6',
-        max_tokens:1000,
-        messages:[{ role:'user', content:[...images, { type:'text', text:prompt }] }]
-      })
-    });
-    if(!response.ok) return '';
-    const data = await response.json();
-    return (data.content||[]).map(b=>b.text||'').join('\n').trim();
-  }catch(e){ console.error('description generation failed', e); return ''; }
-}
-
-/* ================= SAVE / INVENTORY ================= */
-async function saveVehicle(){
-  const btn = document.getElementById('btn-save');
-  const label = document.getElementById('save-btn-label');
-  btn.disabled = true; label.textContent = 'Saving…';
-
-  const images = state.captured.map((c,i)=> c ? { angle:FRAMES[i], original:c.original, processed:c.processed||c.original } : null).filter(Boolean);
-  const record = {
-    id: state.vehicleId, fields: state.fields, date: new Date().toISOString(),
-    description: document.getElementById('listing-desc').value, images
-  };
-  await storeSet('vehicle:'+record.id, JSON.stringify(record));
-
-  const thumb = await resizeDataUrl(images[0].processed, 200);
-  let summary = [];
-  const raw = await storeGet('inventory-summary');
-  try{ summary = raw?JSON.parse(raw):[]; }catch(e){ summary = []; }
-  summary = summary.filter(s=>s.id!==record.id);
-  summary.unshift({ id:record.id, fields:record.fields, date:record.date, thumb });
-  await storeSet('inventory-summary', JSON.stringify(summary));
-  inventoryCache = summary;
-
-  updateInventoryCount(summary.length);
-  btn.disabled = false; label.textContent = 'Saved to Inventory';
-  setTimeout(()=>{ label.textContent = 'Save to Inventory'; }, 2200);
-}
-function updateInventoryCount(n){ document.getElementById('inventory-count').textContent = 'Inventory · '+n; }
-
-async function refreshInventoryCache(){
-  const raw = await storeGet('inventory-summary');
-  try{ inventoryCache = raw?JSON.parse(raw):[]; }catch(e){ inventoryCache = []; }
-  updateInventoryCount(inventoryCache.length);
-  return inventoryCache;
-}
-async function loadRecentStrip(){
-  const list = await refreshInventoryCache();
-  const wrap = document.getElementById('recent-wrap');
-  if(!list.length){ wrap.style.display='none'; return; }
-  wrap.style.display='block';
-  document.getElementById('recent-strip').innerHTML = list.slice(0,6).map(v=>
-    '<div class="recent-item" data-vid="'+escapeHtml(v.id)+'" onclick="openVehicleDetail(this.dataset.vid)">'+
-      '<div class="frame-thumb"><img src="'+v.thumb+'"></div>'+
-      '<span>'+escapeHtml(v.id)+'</span>'+
-    '</div>'
-  ).join('');
-}
-
-async function openGallery(){
-  showScreen('screen-gallery');
-  document.getElementById('gallery-body').innerHTML = '<p style="color:var(--ink-mute); text-align:center; padding:40px 0;">Loading…</p>';
-  await refreshInventoryCache();
-  renderGalleryGrid();
-}
-function renderGalleryGrid(){
-  const q = (document.getElementById('gallery-search').value||'').toLowerCase();
-  const body = document.getElementById('gallery-body');
-  const list = (inventoryCache||[]).filter(v=>{
-    if(!q) return true;
-    const hay = [v.id, v.fields&&v.fields.make, v.fields&&v.fields.model, v.fields&&v.fields.year].filter(Boolean).join(' ').toLowerCase();
-    return hay.includes(q);
-  });
-  if(!list.length){
-    body.innerHTML = '<div class="empty-state">'+ICONS.car+'<p>Nothing on the sheet yet. Start your first walkaround from Home.</p></div>';
-    return;
-  }
-  body.innerHTML = '<div class="gallery-grid">'+list.map(v=>{
-    const label = [v.fields&&v.fields.year, v.fields&&v.fields.make, v.fields&&v.fields.model].filter(Boolean).join(' ') || 'Details pending';
-    const d = new Date(v.date);
-    return '<div class="gallery-card" data-vid="'+escapeHtml(v.id)+'" onclick="openVehicleDetail(this.dataset.vid)">'+
-      '<div class="frame-thumb"><div class="sprocket top"></div><img src="'+v.thumb+'"><div class="sprocket bottom"></div></div>'+
-      '<div class="gc-info"><div class="gc-title">'+escapeHtml(v.id)+'</div><div class="gc-sub">'+escapeHtml(label)+'</div><div class="gc-sub">'+d.toLocaleDateString()+'</div></div>'+
-    '</div>';
-  }).join('')+'</div>';
-}
-
-async function openVehicleDetail(id){
-  state.viewingId = id;
-  showScreen('screen-vehicle-detail');
-  document.getElementById('vd-eyebrow').textContent = id;
-  document.getElementById('vd-title').textContent = 'Loading…';
-  document.getElementById('vd-sub').textContent = '';
-  document.getElementById('vd-grid').innerHTML = '';
-  document.getElementById('vd-desc').textContent = '';
-
-  const raw = await storeGet('vehicle:'+id);
-  if(!raw){ document.getElementById('vd-title').textContent = 'Not found'; return; }
-  let record; try{ record = JSON.parse(raw); }catch(e){ document.getElementById('vd-title').textContent = 'Could not load'; return; }
-
-  const label = [record.fields&&record.fields.year, record.fields&&record.fields.make, record.fields&&record.fields.model, record.fields&&record.fields.trim].filter(Boolean).join(' ');
-  document.getElementById('vd-title').textContent = label || 'Details pending';
-  document.getElementById('vd-sub').textContent = new Date(record.date).toLocaleDateString()+' · '+(record.images||[]).length+' frames';
-  document.getElementById('vd-grid').innerHTML = (record.images||[]).map((img,i)=>
-    '<div class="result-card"><img src="'+(img.processed||img.original)+'"><div class="rc-foot"><span>'+String(i+1).padStart(2,'0')+' · '+escapeHtml(img.angle)+'</span></div></div>'
-  ).join('');
-  document.getElementById('vd-desc').textContent = record.description || 'No description saved.';
-}
-async function deleteCurrentVehicle(){
-  const id = state.viewingId; if(!id) return;
-  if(!confirm('Remove this vehicle from inventory? This cannot be undone.')) return;
-  await storeDelete('vehicle:'+id);
-  let summary = [];
-  const raw = await storeGet('inventory-summary');
-  try{ summary = raw?JSON.parse(raw):[]; }catch(e){}
-  summary = summary.filter(s=>s.id!==id);
-  await storeSet('inventory-summary', JSON.stringify(summary));
-  openGallery();
-}
-
-/* ================= RESET ================= */
-function closeVehicle(){
-  state.vehicleId=''; state.captured = new Array(FRAMES.length).fill(null); state.activeIndex=0;
-  document.getElementById('input-stock-no').value='';
-  goHome();
-}
-
-/* ================= INIT ================= */
-document.addEventListener('DOMContentLoaded', ()=>{ loadRecentStrip(); });
-</script>
+        init();
+    </script>
 </body>
 </html>
