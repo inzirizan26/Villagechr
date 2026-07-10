@@ -136,6 +136,9 @@
                     <h2>Detail Submission</h2>
                     <p class="subtitle">Submit a vehicle when detail is complete</p>
                     <div class="form-card">
+                        <div id="firebaseStatus" style="background-color: #dbeafe; border: 1px solid #93c5fd; border-radius: 8px; padding: 12px; margin-bottom: 16px; color: #1e40af; font-size: 13px; font-weight: 500;">
+                            📊 Firebase: Check console (F12) to see status. To enable: Edit HTML and add your Firebase config at the top.
+                        </div>
                         <div class="warning-box">⚠️ All fields including photo are REQUIRED to submit</div>
                         <div id="vehicleForm">
                             <div class="form-group grid-2">
@@ -188,50 +191,58 @@
                 </div>
             </div>
 
-            <!-- PHOTOGRAPHER VIEW -->
+            <!-- PHOTOGRAPHER VIEW - Password Protected -->
             <div id="photographerView" class="view">
-                <div class="max-width" style="max-width: 1400px;">
-                    <h2>Capture Queue</h2>
-                    <p class="subtitle">All vehicle submissions (grayed out = completed)</p>
-                    
-                    <div class="stats-grid">
-                        <div class="stat-card blue">
-                            <p class="stat-label">In Queue</p>
-                            <p class="stat-value" id="totalInQueue">0</p>
-                        </div>
-                        <div class="stat-card green">
-                            <p class="stat-label">Recaptured Today</p>
-                            <p class="stat-value" id="totalRecaptured">0</p>
-                        </div>
-                        <div class="stat-card orange">
-                            <p class="stat-label">No Need Recapture</p>
-                            <p class="stat-value" id="totalSkipped">0</p>
-                        </div>
+                <!-- Password Modal -->
+                <div id="passwordModal" style="display: flex; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center; z-index: 2000;">
+                    <div style="background: white; padding: 40px; border-radius: 12px; text-align: center; box-shadow: 0 20px 25px rgba(0,0,0,0.2);">
+                        <h2 style="margin-bottom: 24px; color: #111827;">🔐 Photographer Access</h2>
+                        <p style="color: #6b7280; margin-bottom: 24px;">Enter password to access photo tracking</p>
+                        <input type="password" id="passwordInput" placeholder="Enter password" style="width: 100%; padding: 12px; font-size: 16px; border: 1px solid #d1d5db; border-radius: 8px; margin-bottom: 16px;">
+                        <button onclick="checkPassword()" style="width: 100%; background-color: #3b82f6; color: white; padding: 12px; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 16px;">Unlock</button>
+                        <p id="passwordError" style="color: #ef4444; margin-top: 12px; display: none; font-weight: 600;">❌ Incorrect password</p>
                     </div>
+                </div>
 
-                    <div class="table-container">
-                        <table id="vehiclesTable">
-                            <thead>
-                                <tr>
-                                    <th style="width: 10%;">Date</th>
-                                    <th style="width: 8%;">Time</th>
-                                    <th style="width: 12%;">Stock #</th>
-                                    <th style="width: 8%;">Year</th>
-                                    <th style="width: 15%;">Make</th>
-                                    <th style="width: 15%;">Model</th>
-                                    <th style="width: 12%;">Photo</th>
-                                    <th style="width: 20%;">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="vehiclesTableBody">
-                                <tr>
-                                    <td colspan="8" class="empty-queue">
-                                        No vehicles in queue yet<br>
-                                        <span style="font-size: 12px;">Vehicles will appear here when detailers submit</span>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
+                <!-- Content (hidden until password correct) -->
+                <div id="photographerContent" style="display: none;">
+                    <div class="max-width" style="max-width: 100%;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                            <div>
+                                <h2>📸 Photography Tracking Sheet</h2>
+                                <p class="subtitle">Track all vehicle photos - editable spreadsheet</p>
+                            </div>
+                            <button onclick="logoutPhotographer()" style="background-color: #ef4444; color: white; padding: 10px 20px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;">🔒 Lock</button>
+                        </div>
+
+                        <div style="margin-bottom: 24px;">
+                            <button onclick="addNewPhotographyRow()" style="background-color: #10b981; color: white; padding: 12px 24px; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 16px;">+ Add New Entry</button>
+                        </div>
+
+                        <div class="table-container" style="overflow-x: auto;">
+                            <table id="photographyTable" style="width: 100%; font-size: 13px;">
+                                <thead>
+                                    <tr style="background-color: #1f2937; color: white;">
+                                        <th style="padding: 12px; text-align: left; width: 40px;">NO.</th>
+                                        <th style="padding: 12px; text-align: left; width: 80px;">STOCK NO.</th>
+                                        <th style="padding: 12px; text-align: left; width: 120px;">VIN</th>
+                                        <th style="padding: 12px; text-align: left; width: 50px;">YEAR</th>
+                                        <th style="padding: 12px; text-align: left; width: 80px;">MAKE</th>
+                                        <th style="padding: 12px; text-align: left; width: 120px;">MODEL</th>
+                                        <th style="padding: 12px; text-align: left; width: 60px;">STATUS</th>
+                                        <th style="padding: 12px; text-align: left; width: 90px;">DATE CAPTURED</th>
+                                        <th style="padding: 12px; text-align: center; width: 70px;">DAYS IN STOCK</th>
+                                        <th style="padding: 12px; text-align: left; width: 150px;">COMMENT</th>
+                                        <th style="padding: 12px; text-align: center; width: 50px;">ACTION</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="photographyTableBody">
+                                    <tr>
+                                        <td colspan="11" class="empty-queue" style="padding: 40px;">No entries yet. Click "Add New Entry" to start.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -243,12 +254,45 @@
         <img id="modalPhoto" alt="Vehicle photo">
     </div>
 
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.5.0/firebase-firestore.js"></script>
+
     <script>
+        // Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCeNnlx98LDGvzh62274INHjWcNqRyv09Y",
+            authDomain: "villagec-288c5.firebaseapp.com",
+            projectId: "villagec-288c5",
+            storageBucket: "villagec-288c5.firebasestorage.app",
+            messagingSenderId: "1059658771392",
+            appId: "1:1059658771392:web:42c8cc6a27e44e16f6b625"
+        };
+
+        // Initialize Firebase
+        let db = null;
+        let useFirebase = false;
+        
+        try {
+            const app = firebase.initializeApp(firebaseConfig);
+            db = firebase.firestore(app);
+            useFirebase = true;
+            console.log('🔥 Firebase connected');
+        } catch(e) {
+            console.warn('⚠️ Firebase error:', e);
+            useFirebase = false;
+        }
+
         // Global state
         let allVehicles = [];
         let totalRecaptured = 0;
         let totalSkipped = 0;
         let imageData = null;
+
+        // Photographer tracking data
+        let photographyData = [];
+        let photographerAuthenticated = false;
+        const PHOTOGRAPHER_PASSWORD = "2626";
 
         function setTodayDate() {
             const today = new Date().toISOString().split('T')[0];
@@ -341,6 +385,9 @@
             console.log('✅ Vehicle added:', vehicle.stock);
             console.log('📊 Total vehicles:', allVehicles.length);
 
+            // Save to Firebase
+            saveVehicleToFirebase(vehicle);
+            
             saveToStorage();
 
             document.getElementById('dateInput').value = '';
@@ -378,21 +425,89 @@
                 const skip = localStorage.getItem('dealerflow_skipped');
                 if (skip) totalSkipped = parseInt(skip);
 
+                // Also load from Firebase if available
+                if (useFirebase && db) {
+                    loadFromFirebase();
+                }
+
                 updateAllUI();
             } catch (e) {
                 console.error('❌ Load error:', e);
             }
         }
 
+        // Load data from Firebase
+        async function loadFromFirebase() {
+            try {
+                const snapshot = await db.collection('dealerflow').collection('vehicles').get();
+                const firebaseVehicles = snapshot.docs.map(doc => doc.data());
+                
+                if (firebaseVehicles.length > 0) {
+                    allVehicles = firebaseVehicles;
+                    console.log('🔥 Loaded from Firebase:', allVehicles.length);
+                    updateAllUI();
+                }
+            } catch(e) {
+                console.warn('Firebase load warning:', e);
+            }
+        }
+
         function saveToStorage() {
             try {
+                // Save to localStorage
                 localStorage.setItem('dealerflow_vehicles', JSON.stringify(allVehicles));
                 localStorage.setItem('dealerflow_recaptured', totalRecaptured.toString());
                 localStorage.setItem('dealerflow_skipped', totalSkipped.toString());
-                console.log('💾 Saved');
+                console.log('💾 Saved locally');
+
+                // Also save to Firebase if available
+                if (useFirebase && db) {
+                    saveToCombined();
+                }
             } catch (e) {
                 console.error('❌ Save error:', e);
-                alert('Error saving data');
+            }
+        }
+
+        // Save combined data to Firebase
+        async function saveToCombined() {
+            try {
+                await db.collection('dealerflow').doc('summary').set({
+                    vehicles: allVehicles.length,
+                    recaptured: totalRecaptured,
+                    skipped: totalSkipped,
+                    lastUpdated: new Date()
+                });
+                console.log('🔥 Firebase updated');
+            } catch(e) {
+                console.error('Firebase error:', e);
+            }
+        }
+
+        // Save individual vehicle to Firebase
+        async function saveVehicleToFirebase(vehicle) {
+            if (!useFirebase || !db) return;
+            
+            try {
+                // Remove image data before storing (too large)
+                const vehicleData = {...vehicle, image: null};
+                
+                await db.collection('dealerflow').collection('vehicles').doc(vehicle.id.toString()).set(vehicleData);
+                console.log('🔥 Vehicle saved to Firebase');
+            } catch(e) {
+                console.error('Firebase vehicle save error:', e);
+            }
+        }
+
+        // Update vehicle status in Firebase
+        async function updateVehicleStatus(vehicleId, status) {
+            if (!useFirebase || !db) return;
+            
+            try {
+                await db.collection('dealerflow').collection('vehicles').doc(vehicleId.toString()).update({status});
+                console.log('🔥 Vehicle status updated in Firebase');
+            } catch(e) {
+                console.error('Firebase update error:', e);
             }
         }
 
@@ -409,7 +524,21 @@
             } else {
                 document.getElementById('photographerView').classList.add('active');
                 document.getElementById('photographerBtn').classList.add('active');
-                updateAllUI();
+                
+                // Check if authenticated
+                if (!photographerAuthenticated) {
+                    document.getElementById('passwordModal').style.display = 'flex';
+                    document.getElementById('photographerContent').style.display = 'none';
+                    document.getElementById('passwordInput').focus();
+                    // Allow Enter key to submit password
+                    document.getElementById('passwordInput').onkeypress = function(e) {
+                        if (e.key === 'Enter') checkPassword();
+                    };
+                } else {
+                    document.getElementById('passwordModal').style.display = 'none';
+                    document.getElementById('photographerContent').style.display = 'block';
+                    loadPhotographyData();
+                }
             }
         }
 
@@ -426,6 +555,9 @@
                     totalSkipped++;
                     console.log('⏭️ Marked as skipped:', vehicle.stock);
                 }
+                
+                // Update in Firebase
+                updateVehicleStatus(numId, vehicle.status);
             }
             saveToStorage();
             updateAllUI();
@@ -517,10 +649,169 @@
             `).join('');
         }
 
+        // PHOTOGRAPHER FUNCTIONS
+        function checkPassword() {
+            const password = document.getElementById('passwordInput').value;
+            if (password === PHOTOGRAPHER_PASSWORD) {
+                photographerAuthenticated = true;
+                document.getElementById('passwordModal').style.display = 'none';
+                document.getElementById('photographerContent').style.display = 'block';
+                loadPhotographyData();
+                console.log('✅ Photographer authenticated');
+            } else {
+                document.getElementById('passwordError').style.display = 'block';
+                document.getElementById('passwordInput').value = '';
+            }
+        }
+
+        function logoutPhotographer() {
+            photographerAuthenticated = false;
+            document.getElementById('passwordInput').value = '';
+            document.getElementById('passwordError').style.display = 'none';
+            document.getElementById('passwordModal').style.display = 'flex';
+            document.getElementById('photographerContent').style.display = 'none';
+            console.log('🔒 Photographer logged out');
+        }
+
+        function loadPhotographyData() {
+            try {
+                const data = localStorage.getItem('dealerflow_photography');
+                if (data) {
+                    photographyData = JSON.parse(data);
+                    console.log('📥 Loaded photography records:', photographyData.length);
+                }
+                renderPhotographyTable();
+            } catch(e) {
+                console.error('❌ Load error:', e);
+            }
+        }
+
+        function savePhotographyData() {
+            try {
+                localStorage.setItem('dealerflow_photography', JSON.stringify(photographyData));
+                
+                // Also save to Firebase
+                if (useFirebase && db) {
+                    savePhotographyToFirebase();
+                }
+                console.log('💾 Photography data saved');
+            } catch(e) {
+                console.error('❌ Save error:', e);
+            }
+        }
+
+        async function savePhotographyToFirebase() {
+            if (!useFirebase || !db) return;
+            try {
+                await db.collection('dealerflow').doc('photography').set({
+                    records: photographyData.length,
+                    lastUpdated: new Date(),
+                    data: photographyData
+                });
+                console.log('🔥 Photography data saved to Firebase');
+            } catch(e) {
+                console.error('Firebase error:', e);
+            }
+        }
+
+        function addNewPhotographyRow() {
+            const newRow = {
+                id: Date.now(),
+                no: photographyData.length + 1,
+                stock: '',
+                vin: '',
+                year: '',
+                make: '',
+                model: '',
+                status: 'SP',
+                dateCaptured: new Date().toISOString().split('T')[0],
+                daysInStock: 0,
+                comment: ''
+            };
+            photographyData.push(newRow);
+            savePhotographyData();
+            renderPhotographyTable();
+        }
+
+        function updatePhotographyCell(id, field, value) {
+            const row = photographyData.find(r => r.id === parseInt(id));
+            if (row) {
+                row[field] = value;
+                
+                // Auto-calculate days in stock
+                if (field === 'dateCaptured' && row.dateCaptured) {
+                    const capturedDate = new Date(row.dateCaptured);
+                    const today = new Date();
+                    const daysInStock = Math.floor((today - capturedDate) / (1000 * 60 * 60 * 24));
+                    row.daysInStock = daysInStock < 0 ? 0 : daysInStock;
+                }
+                
+                savePhotographyData();
+                renderPhotographyTable();
+            }
+        }
+
+        function deletePhotographyRow(id) {
+            if (confirm('Delete this record?')) {
+                photographyData = photographyData.filter(r => r.id !== parseInt(id));
+                // Renumber
+                photographyData.forEach((r, i) => r.no = i + 1);
+                savePhotographyData();
+                renderPhotographyTable();
+            }
+        }
+
+        function renderPhotographyTable() {
+            const tbody = document.getElementById('photographyTableBody');
+            
+            if (photographyData.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="11" class="empty-queue" style="padding: 40px;">No entries yet. Click "Add New Entry" to start.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = photographyData.map(row => `
+                <tr style="border-bottom: 1px solid #e5e7eb;">
+                    <td style="padding: 12px; font-weight: 600; color: #6b7280;">${row.no}</td>
+                    <td style="padding: 12px;"><input type="text" value="${row.stock}" onchange="updatePhotographyCell(${row.id}, 'stock', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;"></td>
+                    <td style="padding: 12px;"><input type="text" value="${row.vin}" onchange="updatePhotographyCell(${row.id}, 'vin', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;" placeholder="VIN"></td>
+                    <td style="padding: 12px;"><input type="text" value="${row.year}" onchange="updatePhotographyCell(${row.id}, 'year', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;"></td>
+                    <td style="padding: 12px;"><input type="text" value="${row.make}" onchange="updatePhotographyCell(${row.id}, 'make', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;"></td>
+                    <td style="padding: 12px;"><input type="text" value="${row.model}" onchange="updatePhotographyCell(${row.id}, 'model', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;"></td>
+                    <td style="padding: 12px;">
+                        <select onchange="updatePhotographyCell(${row.id}, 'status', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;">
+                            <option value="SP" ${row.status === 'SP' ? 'selected' : ''}>SP</option>
+                            <option value="L4" ${row.status === 'L4' ? 'selected' : ''}>L4</option>
+                            <option value="L5" ${row.status === 'L5' ? 'selected' : ''}>L5</option>
+                        </select>
+                    </td>
+                    <td style="padding: 12px;"><input type="date" value="${row.dateCaptured}" onchange="updatePhotographyCell(${row.id}, 'dateCaptured', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;"></td>
+                    <td style="padding: 12px; text-align: center; font-weight: 600; color: #3b82f6; background-color: #eff6ff; border-radius: 4px;">${row.daysInStock}</td>
+                    <td style="padding: 12px;"><input type="text" value="${row.comment}" onchange="updatePhotographyCell(${row.id}, 'comment', this.value)" style="width: 100%; padding: 6px; border: 1px solid #d1d5db; border-radius: 4px; font-size: 12px;" placeholder="Notes..."></td>
+                    <td style="padding: 12px; text-align: center;"><button onclick="deletePhotographyRow(${row.id})" style="background-color: #ef4444; color: white; padding: 4px 8px; border: none; border-radius: 4px; cursor: pointer; font-size: 11px; font-weight: 600;">Delete</button></td>
+                </tr>
+            `).join('');
+        }
+
         function init() {
             setTodayDate();
             setCurrentTime();
             loadFromStorage();
+            loadPhotographyData();
+            
+            // Update Firebase status
+            const statusEl = document.getElementById('firebaseStatus');
+            if (useFirebase && db) {
+                statusEl.innerHTML = '✅ Firebase Firestore connected! Data will save automatically.';
+                statusEl.style.backgroundColor = '#f0fdf4';
+                statusEl.style.color = '#166534';
+                statusEl.style.borderColor = '#bbf7d0';
+            } else {
+                statusEl.innerHTML = '⚠️ Firebase not connected. Using local storage only. To enable Firebase: Open HTML, find firebaseConfig at top, and add your credentials.';
+                statusEl.style.backgroundColor = '#fef3c7';
+                statusEl.style.color = '#92400e';
+                statusEl.style.borderColor = '#fcd34d';
+            }
+            
             console.log('🚀 App initialized');
         }
 
